@@ -45,7 +45,9 @@ Once, in the Cloudflare dashboard:
 2. Turn on R2.
 3. Under Email Sending, add `deepvein.app` as a sending domain.
 
-Then, with Node 22:
+After that, every push to `new-year-messages` goes live by itself: the Cloudflare Worker `deepvein` builds from this branch with the deploy command `npm run deploy`. To launch the game's website again, set the branch to `main`, the build command to `npx expo export -p web` and the deploy command to `npx wrangler deploy`.
+
+To deploy by hand instead, with Node 22.19 or newer:
 
 ```bash
 npm install
