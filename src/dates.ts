@@ -58,3 +58,13 @@ export const KEEP_DAYS = 90;
 export function deletedOn(openOn: string): string {
   return longDate(new Date(Date.parse(openOn) + KEEP_DAYS * 86_400_000).toISOString().slice(0, 10));
 }
+
+/** "one year ago", "six months ago". The same wording is in public/days.js. */
+export function ago(days: number): string {
+  const words = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  const say = (n: number, unit: string) => `${words[n] ?? n} ${unit}${n === 1 ? '' : 's'} ago`;
+  if (days < 14) return say(Math.max(1, days), 'day');
+  const months = Math.round(days / 30.44);
+  if (months < 2) return say(Math.round(days / 7), 'week');
+  return months === 12 || months > 18 ? say(Math.round(months / 12), 'year') : say(months, 'month');
+}

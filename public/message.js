@@ -54,7 +54,10 @@
       return;
     }
     say(`Hello from ${day(m.createdAt)}`);
-    $('letter').textContent = m.body; $('letter').hidden = !m.body;
+    const name = m.name || 'me';
+    $('dear').textContent = `Dear ${name},`;
+    $('letter').textContent = m.body || 'I recorded something for you. Have a listen.';
+    $('from').textContent = `From,\n${name}, ${m.ago}`;
     if (m.hasAudio) { $('audio').src = `${api}/audio`; $('audio').hidden = false; }
     $('paper').hidden = false;
     $('text').textContent = `This message stays here until ${m.deletedOn}.`;

@@ -13,8 +13,18 @@ const Days = (() => {
     return iso(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, Math.min(d.getUTCDate(), last)));
   }
 
+  /** "one year ago", "six months ago". The same wording is in src/dates.ts. */
+  function ago(days) {
+    const words = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+    const say = (n, unit) => `${words[n] ?? n} ${unit}${n === 1 ? '' : 's'} ago`;
+    if (days < 14) return say(Math.max(1, days), 'day');
+    const months = Math.round(days / 30.44);
+    if (months < 2) return say(Math.round(days / 7), 'week');
+    return months === 12 || months > 18 ? say(Math.round(months / 12), 'year') : say(months, 'month');
+  }
+
   const self = {
-    label, inMonths,
+    label, inMonths, ago,
     tomorrow: iso(start + DAY),
     latest: inMonths(60),
     // In December, New Year's Eve means the end of next year.

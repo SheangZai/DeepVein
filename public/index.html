@@ -28,8 +28,10 @@
     <p class="lead">Write it or record it. We'll seal it today and email it back to you on <span data-date>31 December 2027</span>.</p>
 
     <form class="paper" id="form" novalidate>
-      <label for="body">Dear me,</label>
-      <textarea id="body" name="body" maxlength="5000" placeholder="This year I finally… Next year I hope… Please don't forget…"></textarea>
+      <div class="dear"><label for="name">Dear</label><input type="text" id="name" name="name" maxlength="40" placeholder="me" autocomplete="given-name" autocapitalize="words" aria-describedby="namenote"></div>
+      <p class="note" id="namenote">Add your first name, or leave it as "me".</p>
+      <textarea id="body" name="body" aria-label="Your message" maxlength="5000" placeholder="This year I finally… Next year I hope… Please don't forget…"></textarea>
+      <p class="signoff">From,<br><span id="signname">me</span>, <span data-ago>one year ago</span></p>
 
       <div class="voice" id="voice">
         <button type="button" id="record"><span class="dot"></span>Record your voice</button>

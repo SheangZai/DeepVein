@@ -29,9 +29,14 @@
     Days.set(date);
     Days.draw($('days'));
     fill('date', Days.label(date));
+    fill('ago', Days.ago(Days.total));
   }
   $('when').addEventListener('change', showWhen);
   showWhen();
+
+  const sign = () => { $('signname').textContent = $('name').value.trim() || 'me'; };
+  $('name').addEventListener('input', sign);
+  sign();
 
   /* Recording */
   let recorder = null, clip = null, tick = 0;
@@ -102,6 +107,7 @@
 
     const form = new FormData();
     form.set('body', body);
+    form.set('name', $('name').value.trim());
     form.set('email', email);
     form.set('date', date);
     form.set('zone', Intl.DateTimeFormat().resolvedOptions().timeZone || '');
@@ -128,6 +134,7 @@
     show($('sealed'), true); show($('about'), false);
     await fall();
     $('form').reset();
+    sign();
     show($('pick'), false);
     resetVoice();
     $('sealed').focus({ preventScroll: true });

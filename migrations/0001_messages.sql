@@ -3,6 +3,7 @@ CREATE TABLE messages (
   view_key TEXT NOT NULL UNIQUE,      -- in the writer's private link
   confirm_key TEXT NOT NULL UNIQUE,   -- only ever sent to the email address
   email TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',      -- optional first name
   body TEXT NOT NULL DEFAULT '',
   audio_type TEXT,                    -- recording lives in R2 under the id
   created_at INTEGER NOT NULL,

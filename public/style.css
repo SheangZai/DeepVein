@@ -18,6 +18,13 @@ h2 { font-size: 26px; line-height: 1.15; letter-spacing: -.015em; margin: 0 0 10
 .paper { background: var(--paper); color: var(--ink); padding: 24px; }
 .paper label, .paper .label { display: block; font-weight: 700; margin-bottom: 6px; }
 textarea { width: 100%; min-height: 210px; border: 0; padding: 0 0 12px; resize: vertical; background: none; color: inherit; font: 20px/1.6 Literata, Georgia, serif; border-bottom: 1px solid var(--line); border-radius: 0; }
+textarea { margin-top: 14px; }
+.dear { display: flex; align-items: baseline; gap: 8px; font: 22px/1.4 Literata, Georgia, serif; }
+.paper .dear label { font-weight: 400; margin: 0; }
+.dear input { flex: 1; font: inherit; color: inherit; height: 44px; padding: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.dear input:focus { outline: 0; border-bottom-color: var(--ink); box-shadow: 0 1px 0 var(--ink); }
+.dear input::placeholder { color: #75729a; }
+.signoff { font: 20px/1.6 Literata, Georgia, serif; margin: 14px 0 10px; overflow-wrap: anywhere; }
 textarea::placeholder { color: #75729a; }
 textarea:focus { outline: 0; border-bottom-color: var(--ink); box-shadow: 0 1px 0 var(--ink); }
 input[type=email], input[type=date] { -webkit-appearance: none; appearance: none; width: 100%; font: inherit; font-size: 18px; height: 52px; padding: 0 14px; border: 2px solid var(--ink); border-radius: 0; background: #fff; color: inherit; }
@@ -68,6 +75,7 @@ footer a { padding: 6px 0; }
 .envelope { width: 120px; margin-bottom: 24px; }
 
 .letter { white-space: pre-wrap; overflow-wrap: anywhere; font: 21px/1.65 Literata, Georgia, serif; margin: 0; }
+.letter + .letter { margin-top: 20px; }
 .paper audio { width: 100%; margin-top: 20px; }
 .doc { padding-bottom: 60px; }
 .doc h1 { font-size: 42px; }

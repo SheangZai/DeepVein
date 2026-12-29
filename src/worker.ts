@@ -1,4 +1,4 @@
-import { deletedOn, deliveryFor, KEEP_DAYS, validZone } from './dates.ts';
+import { ago, deletedOn, deliveryFor, KEEP_DAYS, validZone } from './dates.ts';
 import { confirmEmail, deliveryEmail } from './emails.ts';
 
 interface Env {
@@ -12,12 +12,13 @@ interface Env {
 }
 
 interface Message {
-  id: string; view_key: string; confirm_key: string; email: string; body: string; audio_type: string | null;
+  id: string; view_key: string; confirm_key: string; email: string; name: string; body: string; audio_type: string | null;
   created_at: number; deliver_at: number; open_on: string;
   confirm_sent_at: number | null; confirmed_at: number | null; delivered_at: number | null; attempts: number;
 }
 
 const MAX_TEXT = 5000;
+const MAX_NAME = 40;
 const MAX_AUDIO = 4 * 1024 * 1024;
 const AUDIO_TYPES = ['audio/webm', 'audio/mp4', 'audio/ogg'];
 const PER_EMAIL_PER_DAY = 3;
@@ -95,6 +96,7 @@ async function create(req: Request, env: Env) {
   try { form = await req.formData(); } catch { return fail(400, "The message didn't arrive in one piece. Try again."); }
 
   const body = String(form.get('body') ?? '').replace(/\r\n/g, '\n').trim();
+  const name = String(form.get('name') ?? '').replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, MAX_NAME);
   const email = String(form.get('email') ?? '').trim().toLowerCase();
   const file = form.get('audio') as unknown;
   const clip = file instanceof File && file.size > 0 ? file : null;
@@ -117,8 +119,8 @@ async function create(req: Request, env: Env) {
   const viewKey = newKey();
   if (clip) await env.AUDIO.put(id, await clip.arrayBuffer(), { httpMetadata: { contentType: audioType! } });
   try {
-    await env.DB.prepare('INSERT INTO messages (id, view_key, confirm_key, email, body, audio_type, created_at, deliver_at, open_on) VALUES (?,?,?,?,?,?,?,?,?)')
-      .bind(id, viewKey, newKey(), email, body, audioType, now, deliverAt, openOn).run();
+    await env.DB.prepare('INSERT INTO messages (id, view_key, confirm_key, email, name, body, audio_type, created_at, deliver_at, open_on) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .bind(id, viewKey, newKey(), email, name, body, audioType, now, deliverAt, openOn).run();
   } catch (e) {
     if (clip) await env.AUDIO.delete(id);
     throw e;
@@ -128,11 +130,13 @@ async function create(req: Request, env: Env) {
   return json({ key: viewKey, url: `${env.SITE_URL}/m/${viewKey}`, openOn, deliverAt, confirmationSent }, 201);
 }
 
+const agoFor = (m: Message) => ago(Math.round((m.deliver_at - m.created_at) / DAY));
+
 function view(m: Message) {
   const open = Date.now() >= m.deliver_at;
   return json({
     open, openOn: m.open_on, deletedOn: deletedOn(m.open_on), deliverAt: m.deliver_at, createdAt: m.created_at, confirmed: m.confirmed_at !== null,
-    ...(open ? { body: m.body, hasAudio: m.audio_type !== null } : {}),
+    ...(open ? { name: m.name, ago: agoFor(m), body: m.body, hasAudio: m.audio_type !== null } : {}),
   });
 }
 
@@ -231,7 +235,7 @@ async function deliver(m: Message, env: Env) {
   try {
     await env.EMAIL.send({
       from: { email: env.FROM_EMAIL, name: 'Deepvein' }, to: m.email,
-      ...deliveryEmail({ url: `${env.SITE_URL}/m/${m.view_key}`, openOn: m.open_on, body: m.body, hasAudio: m.audio_type !== null, writtenOn }),
+      ...deliveryEmail({ url: `${env.SITE_URL}/m/${m.view_key}`, openOn: m.open_on, name: m.name, body: m.body, hasAudio: m.audio_type !== null, writtenOn, ago: agoFor(m) }),
     });
   } catch (e) {
     return noteFailure(m, e, env);

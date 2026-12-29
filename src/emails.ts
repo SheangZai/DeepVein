@@ -20,15 +20,17 @@ export function confirmEmail(o: { url: string; openOn: string }) {
   };
 }
 
-export function deliveryEmail(o: { url: string; openOn: string; body: string; hasAudio: boolean; writtenOn: string }) {
-  const listen = o.hasAudio ? 'Listen to your recording' : 'Open it on Deepvein';
+/** Laid out as a letter: greeting, their words, sign-off. */
+export function deliveryEmail(o: { url: string; openOn: string; name: string; body: string; hasAudio: boolean; writtenOn: string; ago: string }) {
+  const name = o.name || 'me';
+  const words = o.body || 'I recorded something for you. Have a listen.';
+  const action = o.hasAudio ? 'Listen to your recording' : 'Open it on Deepvein';
+  const footer = `You sealed this letter on ${o.writtenOn}. It stays on Deepvein until ${deletedOn(o.openOn)}, then it's deleted.${o.openOn.endsWith('-12-31') ? ' Happy New Year.' : ''}`;
   return {
-    subject: `Your message from ${o.writtenOn}`,
-    text: `You wrote this to yourself on ${o.writtenOn}.\n\n${o.body}${o.body ? '\n\n' : ''}${listen}:\n${o.url}\n\nYour message stays on Deepvein until ${deletedOn(o.openOn)}, then it's deleted.${o.openOn.endsWith('-12-31') ? ' Happy New Year.' : ''}`,
+    subject: `A letter from you, ${o.ago}`,
+    text: `Dear ${name},\n\n${words}\n\nFrom,\n${name}, ${o.ago}\n\n${action}:\n${o.url}\n\n${footer}`,
     html: shell(
-      `<p style="margin-top:0">You ${o.body ? 'wrote' : 'recorded'} this to yourself on ${esc(o.writtenOn)}.</p>${
-        o.body ? `<div style="font:19px/1.65 Georgia,serif;white-space:pre-wrap;margin:24px 0">${esc(o.body)}</div>` : ''
-      }${button(o.url, listen)}<p style="margin-bottom:0">Your message stays on Deepvein until ${deletedOn(o.openOn)}, then it's deleted.${o.openOn.endsWith('-12-31') ? ' Happy New Year.' : ''}</p>`,
+      `<div style="font:20px/1.65 Georgia,serif"><p style="margin:0 0 20px">Dear ${esc(name)},</p><div style="white-space:pre-wrap">${esc(words)}</div><p style="margin:28px 0 0">From,<br>${esc(name)}, ${esc(o.ago)}</p></div>${button(o.url, action)}<p style="margin-bottom:0;font-size:15px;color:#5b5880">${esc(footer)}</p>`,
     ),
   };
 }
