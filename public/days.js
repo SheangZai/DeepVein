@@ -1,6 +1,6 @@
 /* The wait is drawn as thin layers, from daylight at the top down to midnight on the chosen day. */
 const Days = (() => {
-  const DAY = 86400000, MOST = 367;
+  const DAY = 86400000, MOST = 367, MAX_MONTHS = 12;
   const now = new Date();
   const start = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   const stops = [[255, 201, 60], [255, 138, 61], [240, 82, 122], [122, 59, 158], [29, 26, 75]];
@@ -23,12 +23,14 @@ const Days = (() => {
     return months === 12 || months > 18 ? say(Math.round(months / 12), 'year') : say(months, 'month');
   }
 
+  // In December, New Year's Eve means the end of next year.
+  const newYear = `${now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear()}-12-31`;
+
   const self = {
     label, inMonths, ago,
     tomorrow: iso(start + DAY),
-    latest: inMonths(60),
-    // In December, New Year's Eve means the end of next year.
-    newYear: `${now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear()}-12-31`,
+    newYear,
+    latest: newYear > inMonths(MAX_MONTHS) ? newYear : inMonths(MAX_MONTHS),
     date: '', total: 1, layers: 1, height: 5,
 
     /** Up to about a year each layer is one day. Longer waits share the same number of layers. */

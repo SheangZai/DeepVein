@@ -21,7 +21,8 @@ export function validZone(zone: unknown): string {
   }
 }
 
-export const MAX_YEARS = 5;
+/** The longest wait. To offer longer ones, change this and MAX_MONTHS in public/days.js. */
+export const MAX_YEARS = 1;
 
 /** 6 pm on a calendar date (YYYY-MM-DD) in the given zone. */
 function openingTime(date: string, timeZone: string): number {
@@ -38,15 +39,18 @@ function newYearsEve(now: number, timeZone: string): string {
   return `${local.month === 12 ? local.year + 1 : local.year}-12-31`;
 }
 
-/** Null when the date isn't real, isn't after today, or is more than five years away. */
+/** Null when the date isn't real, isn't after today, or is past the limit: MAX_YEARS from today,
+ *  or New Year's Eve if that's later (in late December it's a few days over a year away). */
 export function deliveryFor(now: number, timeZone: string, wanted?: string): { openOn: string; deliverAt: number } | null {
-  const openOn = wanted || newYearsEve(now, timeZone);
+  const eve = newYearsEve(now, timeZone);
+  const openOn = wanted || eve;
   const parsed = /^\d{4}-\d{2}-\d{2}$/.test(openOn) ? new Date(`${openOn}T00:00:00Z`) : null;
   if (!parsed || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== openOn) return null;
   const today = new Date(parts(now, timeZone).asUtc);
   const first = today.toISOString().slice(0, 10);
   today.setUTCFullYear(today.getUTCFullYear() + MAX_YEARS);
-  if (openOn <= first || openOn > today.toISOString().slice(0, 10)) return null;
+  const limit = today.toISOString().slice(0, 10);
+  if (openOn <= first || openOn > (eve > limit ? eve : limit)) return null;
   return { openOn, deliverAt: openingTime(openOn, timeZone) };
 }
 

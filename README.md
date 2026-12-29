@@ -1,6 +1,6 @@
 # Deepvein
 
-Write or record a message to yourself. It's emailed back on New Year's Eve, or any date up to 5 years away.
+Write or record a message to yourself. It's emailed back on New Year's Eve, or any date up to a year away.
 
 The trivia game that used to be here is in the history of `main` before this change (last commit `27f16d1`). The iPhone app is built from that code.
 
@@ -10,7 +10,7 @@ The trivia game that used to be here is in the history of `main` before this cha
 - `src/worker.ts` is the Cloudflare Worker: saves messages, confirms emails, and every 5 minutes sends whatever is due.
 - Messages live in D1, recordings in R2, email goes through Cloudflare Email Sending.
 - Messages open at 6 pm on the chosen date in the writer's time zone. The default is New Year's Eve; in December that means the end of next year.
-- Messages can be sealed for 5 years, so the domain, Cloudflare plan and database have to stay up that long.
+- The longest wait is one year, or the next New Year's Eve if that's a few days later. Keep the domain, Cloudflare plan and database running until every sealed message has been sent.
 - A message is only emailed if its address was confirmed. The private link opens it on the day either way.
 - `/privacy/`, `/support/`, `/game/` and `/party/*` must stay: the iPhone app links to them.
 

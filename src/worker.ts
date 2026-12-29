@@ -110,7 +110,7 @@ async function create(req: Request, env: Env) {
 
   const now = Date.now();
   const when = deliveryFor(now, validZone(form.get('zone')), String(form.get('date') ?? ''));
-  if (!when) return fail(400, 'Pick a date from tomorrow up to 5 years from today.');
+  if (!when) return fail(400, 'Pick a date from tomorrow up to a year away.');
   const { openOn, deliverAt } = when;
   const recent = await env.DB.prepare('SELECT count(*) AS n FROM messages WHERE email = ? AND created_at > ?').bind(email, now - DAY).first<{ n: number }>();
   if ((recent?.n ?? 0) >= PER_EMAIL_PER_DAY) return fail(429, `This address has ${PER_EMAIL_PER_DAY} new messages already today. Come back tomorrow.`);

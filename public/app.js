@@ -102,7 +102,7 @@
     if (recorder) return error('Stop the recording first.', $('stop'));
     if (!body && !clip) return error('Write or record something first.', $('body'));
     const date = chosen();
-    if (!date) return error('Pick a date from tomorrow up to 5 years from today.', $('date'));
+    if (!date) return error('Pick a date from tomorrow up to a year away.', $('date'));
     if (!email || !$('email').checkValidity()) return error('Enter your email so we can send this back to you.', $('email'));
 
     const form = new FormData();
