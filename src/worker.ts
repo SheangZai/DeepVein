@@ -1,0 +1,247 @@
+import { deliveryFor, validZone } from './dates.ts';
+import { confirmEmail, deliveryEmail } from './emails.ts';
+
+interface Env {
+  ASSETS: Fetcher;
+  DB: D1Database;
+  AUDIO: R2Bucket;
+  EMAIL: { send(m: Record<string, unknown>): Promise<{ messageId: string }> };
+  LIMITER: { limit(o: { key: string }): Promise<{ success: boolean }> };
+  SITE_URL: string;
+  FROM_EMAIL: string;
+}
+
+interface Message {
+  id: string; view_key: string; confirm_key: string; email: string; body: string; audio_type: string | null;
+  created_at: number; deliver_at: number; year: number;
+  confirm_sent_at: number | null; confirmed_at: number | null; delivered_at: number | null; attempts: number;
+}
+
+const MAX_TEXT = 5000;
+const MAX_AUDIO = 4 * 1024 * 1024;
+const AUDIO_TYPES = ['audio/webm', 'audio/mp4', 'audio/ogg'];
+const PER_EMAIL_PER_DAY = 3;
+const MAX_ATTEMPTS = 8;
+const CLAIM_MS = 30 * 60_000;
+const DAY = 86_400_000;
+/** Sending has paused for everyone, so stop the batch and try again on the next run. */
+const PAUSE_CODES = ['E_DAILY_LIMIT_EXCEEDED', 'E_RATE_LIMIT_EXCEEDED', 'E_ACCOUNT_SUSPENDED', 'E_EMAIL_SENDING_NOT_READY',
+  'E_SENDER_DOMAIN_NOT_AVAILABLE', 'E_SENDER_DOMAIN_NOT_CONFIGURED', 'E_RECIPIENT_PLAN_RESTRICTED'];
+
+const json = (data: unknown, status = 200) =>
+  Response.json(data, { status, headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+const fail = (status: number, error: string) => json({ error }, status);
+const newKey = () => {
+  const b = crypto.getRandomValues(new Uint8Array(24));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_');
+};
+
+export default {
+  async fetch(req, env): Promise<Response> {
+    const url = new URL(req.url);
+    try {
+      return await route(req, url, env);
+    } catch (e) {
+      console.error(e);
+      return fail(500, 'Something went wrong on our side. Try again in a minute.');
+    }
+  },
+  async scheduled(_c, env, ctx) {
+    // Deliveries go first so that they get the day's email allowance.
+    ctx.waitUntil((async () => { await deliverDue(env); await sendWaitingConfirmations(env); await cleanUp(env); })());
+  },
+} satisfies ExportedHandler<Env>;
+
+async function route(req: Request, url: URL, env: Env): Promise<Response> {
+  const [, a, b, c, d] = url.pathname.split('/');
+
+  if (a === 'party') return Response.redirect(`${url.origin}/game/`, 302);
+  if (a === 'm' || a === 'confirm') return privatePage(url, env);
+  if (a !== 'api') return env.ASSETS.fetch(req);
+
+  if (req.method !== 'GET') {
+    const origin = req.headers.get('origin');
+    if (origin && origin !== url.origin) return fail(403, 'This request came from another site.');
+    const ip = req.headers.get('cf-connecting-ip') ?? 'local';
+    if (!(await env.LIMITER.limit({ key: ip })).success) return fail(429, 'Too many tries. Wait a minute, then try again.');
+  }
+
+  if (b === 'messages' && !c && req.method === 'POST') return create(req, env);
+  if (b === 'confirm' && c && req.method === 'POST') return confirm(c, env);
+  if (b === 'messages' && c) {
+    const m = await env.DB.prepare('SELECT * FROM messages WHERE view_key = ?').bind(c).first<Message>();
+    if (!m) return fail(404, "There's no message at this link. It may have been deleted.");
+    if (!d && req.method === 'GET') return view(m);
+    if (!d && req.method === 'DELETE') return remove(m, env);
+    if (d === 'audio' && req.method === 'GET') return audio(req, m, env);
+    if (d === 'resend' && req.method === 'POST') return resend(m, env);
+  }
+  return fail(404, 'Not found.');
+}
+
+/** The key in the address opens the message, so keep it out of search engines and referrers. */
+async function privatePage(url: URL, env: Env) {
+  const page = await env.ASSETS.fetch(new URL('/message', url.origin));
+  const res = new Response(page.body, page);
+  res.headers.set('referrer-policy', 'no-referrer');
+  res.headers.set('x-robots-tag', 'noindex');
+  res.headers.set('cache-control', 'no-store');
+  return res;
+}
+
+async function create(req: Request, env: Env) {
+  if (Number(req.headers.get('content-length') ?? 0) > MAX_AUDIO + 100_000) return fail(413, 'That recording is too large. Record a shorter one.');
+  let form: FormData;
+  try { form = await req.formData(); } catch { return fail(400, "The message didn't arrive in one piece. Try again."); }
+
+  const body = String(form.get('body') ?? '').replace(/\r\n/g, '\n').trim();
+  const email = String(form.get('email') ?? '').trim().toLowerCase();
+  const file = form.get('audio') as unknown;
+  const clip = file instanceof File && file.size > 0 ? file : null;
+  const audioType = clip ? clip.type.split(';')[0] : null;
+
+  if (!body && !clip) return fail(400, 'Write or record something first.');
+  if (body.length > MAX_TEXT) return fail(400, `Keep it under ${MAX_TEXT} characters.`);
+  if (!/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]{2,}$/.test(email) || email.length > 254) return fail(400, "That email address doesn't look right. Check it and try again.");
+  if (clip && !AUDIO_TYPES.includes(audioType!)) return fail(400, "This recording format isn't supported. Try another browser.");
+  if (clip && clip.size > MAX_AUDIO) return fail(413, 'That recording is too large. Record a shorter one.');
+
+  const now = Date.now();
+  const recent = await env.DB.prepare('SELECT count(*) AS n FROM messages WHERE email = ? AND created_at > ?').bind(email, now - DAY).first<{ n: number }>();
+  if ((recent?.n ?? 0) >= PER_EMAIL_PER_DAY) return fail(429, `This address has ${PER_EMAIL_PER_DAY} new messages already today. Come back tomorrow.`);
+
+  const { year, deliverAt } = deliveryFor(now, validZone(form.get('zone')));
+  const id = crypto.randomUUID();
+  const viewKey = newKey();
+  if (clip) await env.AUDIO.put(id, await clip.arrayBuffer(), { httpMetadata: { contentType: audioType! } });
+  try {
+    await env.DB.prepare('INSERT INTO messages (id, view_key, confirm_key, email, body, audio_type, created_at, deliver_at, year) VALUES (?,?,?,?,?,?,?,?,?)')
+      .bind(id, viewKey, newKey(), email, body, audioType, now, deliverAt, year).run();
+  } catch (e) {
+    if (clip) await env.AUDIO.delete(id);
+    throw e;
+  }
+  const m = await env.DB.prepare('SELECT * FROM messages WHERE id = ?').bind(id).first<Message>();
+  const confirmationSent = (await sendConfirmation(m!, env)) === 'sent';
+  return json({ key: viewKey, url: `${env.SITE_URL}/m/${viewKey}`, year, deliverAt, confirmationSent }, 201);
+}
+
+function view(m: Message) {
+  const open = Date.now() >= m.deliver_at;
+  return json({
+    open, year: m.year, deliverAt: m.deliver_at, createdAt: m.created_at, confirmed: m.confirmed_at !== null,
+    ...(open ? { body: m.body, hasAudio: m.audio_type !== null } : {}),
+  });
+}
+
+async function audio(req: Request, m: Message, env: Env) {
+  if (Date.now() < m.deliver_at) return fail(403, 'This message is still sealed.');
+  if (!m.audio_type) return fail(404, 'This message has no recording.');
+  // Safari only plays audio from servers that answer range requests.
+  const ranged = req.headers.has('range');
+  const obj = await env.AUDIO.get(m.id, ranged ? { range: req.headers } : undefined);
+  if (!obj) return fail(404, 'This recording is missing.');
+  const h = new Headers({ 'content-type': m.audio_type, 'accept-ranges': 'bytes', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
+  const r = obj.range as { offset?: number; length?: number } | undefined;
+  if (ranged && r) {
+    const start = r.offset ?? 0;
+    const length = r.length ?? obj.size - start;
+    h.set('content-range', `bytes ${start}-${start + length - 1}/${obj.size}`);
+    h.set('content-length', String(length));
+    return new Response(obj.body, { status: 206, headers: h });
+  }
+  h.set('content-length', String(obj.size));
+  return new Response(obj.body, { headers: h });
+}
+
+async function remove(m: Message, env: Env) {
+  await env.AUDIO.delete(m.id);
+  await env.DB.prepare('DELETE FROM messages WHERE id = ?').bind(m.id).run();
+  return json({ deleted: true });
+}
+
+async function confirm(key: string, env: Env) {
+  const m = await env.DB.prepare('UPDATE messages SET confirmed_at = coalesce(confirmed_at, ?) WHERE confirm_key = ? RETURNING year, deliver_at')
+    .bind(Date.now(), key).first<{ year: number; deliver_at: number }>();
+  return m ? json({ year: m.year, deliverAt: m.deliver_at }) : fail(404, "This confirmation link doesn't work any more. The message may have been deleted.");
+}
+
+async function resend(m: Message, env: Env) {
+  if (m.confirmed_at) return fail(409, 'This address is already confirmed.');
+  if (m.confirm_sent_at && Date.now() - m.confirm_sent_at < DAY) return fail(429, 'We already sent one in the last 24 hours. Check your spam folder.');
+  const ok = (await sendConfirmation(m, env)) === 'sent';
+  return ok ? json({ sent: true }) : fail(503, "The email couldn't go out just now. Try again later.");
+}
+
+async function sendConfirmation(m: Message, env: Env): Promise<'sent' | 'failed' | 'paused'> {
+  try {
+    await env.EMAIL.send({
+      from: { email: env.FROM_EMAIL, name: 'Deepvein' }, to: m.email,
+      ...confirmEmail({ url: `${env.SITE_URL}/confirm/${m.confirm_key}`, year: m.year }),
+    });
+    await env.DB.prepare('UPDATE messages SET confirm_sent_at = ?, attempts = 0, last_error = NULL WHERE id = ?').bind(Date.now(), m.id).run();
+    return 'sent';
+  } catch (e) {
+    return noteFailure(m, e, env);
+  }
+}
+
+async function noteFailure(m: Message, e: unknown, env: Env): Promise<'failed' | 'paused'> {
+  const code = (e as { code?: string }).code ?? String(e).slice(0, 200);
+  console.error('email failed', m.id, code);
+  const paused = PAUSE_CODES.includes(code);
+  // A pause isn't this message's fault, so it doesn't use up one of its attempts.
+  await env.DB.prepare('UPDATE messages SET claimed_at = NULL, attempts = attempts + ?, last_error = ? WHERE id = ?').bind(paused ? 0 : 1, code, m.id).run();
+  return paused ? 'paused' : 'failed';
+}
+
+async function sendWaitingConfirmations(env: Env) {
+  const { results } = await env.DB.prepare(
+    'SELECT * FROM messages WHERE confirm_sent_at IS NULL AND confirmed_at IS NULL AND attempts < ? AND created_at < ? AND deliver_at > ? ORDER BY created_at LIMIT 100',
+  ).bind(MAX_ATTEMPTS, Date.now() - 60_000, Date.now()).all<Message>();
+  for (const m of results) if ((await sendConfirmation(m, env)) === 'paused') return;
+}
+
+export async function deliverDue(env: Env) {
+  const now = Date.now();
+  // Claiming rows first stops two overlapping runs from sending the same message twice.
+  const { results } = await env.DB.prepare(
+    `UPDATE messages SET claimed_at = ?1 WHERE id IN (
+       SELECT id FROM messages WHERE deliver_at <= ?1 AND delivered_at IS NULL AND confirmed_at IS NOT NULL
+         AND attempts < ?2 AND (claimed_at IS NULL OR claimed_at < ?3) ORDER BY deliver_at, created_at LIMIT 200)
+     RETURNING *`,
+  ).bind(now, MAX_ATTEMPTS, now - CLAIM_MS).all<Message>();
+
+  let paused = false;
+  for (let i = 0; i < results.length; i += 5) {
+    const group = results.slice(i, i + 5);
+    if (paused) {
+      await env.DB.batch(group.map((m) => env.DB.prepare('UPDATE messages SET claimed_at = NULL WHERE id = ?').bind(m.id)));
+      continue;
+    }
+    const outcomes = await Promise.all(group.map((m) => deliver(m, env)));
+    paused = outcomes.includes('paused');
+  }
+}
+
+async function deliver(m: Message, env: Env) {
+  const writtenOn = new Date(m.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kuala_Lumpur' });
+  try {
+    await env.EMAIL.send({
+      from: { email: env.FROM_EMAIL, name: 'Deepvein' }, to: m.email,
+      ...deliveryEmail({ url: `${env.SITE_URL}/m/${m.view_key}`, year: m.year, body: m.body, hasAudio: m.audio_type !== null, writtenOn }),
+    });
+  } catch (e) {
+    return noteFailure(m, e, env);
+  }
+  await env.DB.prepare('UPDATE messages SET delivered_at = ?, last_error = NULL WHERE id = ?').bind(Date.now(), m.id).run();
+  return 'sent' as const;
+}
+
+/** Opened messages stay up until 31 March, about 90 days after New Year's Eve. */
+async function cleanUp(env: Env) {
+  const { results } = await env.DB.prepare('SELECT id FROM messages WHERE deliver_at < ? LIMIT 200').bind(Date.now() - 91 * DAY).all<{ id: string }>();
+  if (!results.length) return;
+  await env.AUDIO.delete(results.map((r) => r.id));
+  await env.DB.batch(results.map((r) => env.DB.prepare('DELETE FROM messages WHERE id = ?').bind(r.id)));
+}

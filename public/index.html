@@ -1,53 +1,89 @@
 <!doctype html>
-<html lang="%LANG_ISO_CODE%">
-  <head>
-    <meta charset="utf-8" />
-    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
-    <title>Deepvein – the trivia party game</title>
-    <meta name="description" content="Pass the TNT before it blows! A free trivia party game for 2–8 players, plus a daily dig for the rarest answers. Southeast Asian categories, no sign-up." />
-    <meta name="theme-color" content="#120c08" />
-    <link rel="canonical" href="https://deepvein.app/" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Deepvein: a message to yourself, one year from now</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Write or record a message to yourself today. Deepvein emails it back to you on New Year's Eve next year.">
+<meta name="theme-color" content="#ffc93c">
+<link rel="canonical" href="https://deepvein.app/">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Deepvein">
+<meta property="og:url" content="https://deepvein.app/">
+<meta property="og:title" content="Send a message to yourself, one year from now">
+<meta property="og:description" content="Write it or record it today. It comes back to you on New Year's Eve.">
+<meta property="og:image" content="https://deepvein.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="wrap"><a class="brand" href="/">Deepvein</a></header>
+<main>
+  <div class="wrap">
+    <h1>What do you want to tell yourself a year from now?</h1>
+    <p class="lead">Write it or record it. We'll seal it today and email it back to you on 31 December <span data-year>2027</span>.</p>
 
-    <!-- Link previews (WhatsApp, Discord, Facebook, Instagram, Telegram, X). -->
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Deepvein" />
-    <meta property="og:url" content="https://deepvein.app/" />
-    <meta property="og:title" content="Deepvein – pass the TNT before it blows!" />
-    <meta property="og:description" content="Free trivia party game for 2–8 players. Name an answer to pass the lit TNT, or dig daily for the rarest answers." />
-    <meta property="og:image" content="https://deepvein.app/og.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Deepvein: pass the TNT before it blows. Free, 2–8 players, Southeast Asian trivia." />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Deepvein – pass the TNT before it blows!" />
-    <meta name="twitter:description" content="Free trivia party game for 2–8 players. Name an answer to pass the lit TNT, or dig daily for the rarest answers." />
-    <meta name="twitter:image" content="https://deepvein.app/og.png" />
+    <form class="paper" id="form" novalidate>
+      <label for="body">Dear me,</label>
+      <textarea id="body" name="body" maxlength="5000" placeholder="This year I finally… Next year I hope… Please don't forget…"></textarea>
 
-    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
-    <style id="expo-reset">
-      /* These styles make the body full-height */
-      html,
-      body {
-        height: 100%;
-      }
-      /* These styles disable body scrolling if you are using <ScrollView> */
-      body {
-        overflow: hidden;
-        background-color: #120c08;
-      }
-      /* These styles make the root element full-height */
-      #root {
-        display: flex;
-        height: 100%;
-        flex: 1;
-      }
-    </style>
-  </head>
+      <div class="voice" id="voice">
+        <button type="button" id="record"><span class="dot"></span>Record your voice</button>
+        <button type="button" id="stop" hidden><span class="square"></span>Stop recording</button>
+        <span class="count" id="timer" role="timer" hidden></span>
+        <audio id="play" controls hidden></audio>
+        <button type="button" id="discard" class="plain" hidden>Delete recording</button>
+        <span class="note" id="voicenote" style="margin:0">Up to 2 minutes</span>
+      </div>
 
-  <body>
-    <noscript>Deepvein needs JavaScript to run.</noscript>
-    <div id="root"></div>
-  </body>
+      <label for="email">Your email</label>
+      <input type="email" id="email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" aria-describedby="emailnote">
+      <p class="note" id="emailnote">Pick one you'll still have next year. We only use it for this message.</p>
+
+      <p class="error" id="error" role="alert" hidden></p>
+      <button class="main" id="seal"><span>Seal until <span data-year>2027</span></span></button>
+    </form>
+  </div>
+
+  <div class="days" id="days" aria-hidden="true"></div>
+
+  <section class="floor">
+    <div class="wrap">
+      <div id="sealed" tabindex="-1" hidden>
+        <svg class="envelope" viewBox="0 0 190 124" aria-hidden="true"><path fill="#fff" d="M0 0h190v124H0z"/><path fill="none" stroke="#1d1a4b" stroke-width="4" d="m3 3 92 66 92-66"/><circle cx="95" cy="68" r="17" fill="#f0527a"/></svg>
+        <h2>Sealed until 31 December <span data-year>2027</span></h2>
+        <p id="confirmnote"></p>
+        <div class="box">
+          <p style="margin:0 0 6px">Keep this private link too. It opens your message on the day, even if you lose the email.</p>
+          <p class="link" id="mylink"></p>
+          <div class="row"><button type="button" id="copy">Copy private link</button></div>
+        </div>
+        <div class="box">
+          <p style="margin:0">Know someone who should write one tonight?</p>
+          <div class="row"><button type="button" class="main" id="share" style="width:auto;margin:0">Share Deepvein</button><button type="button" id="saveimg">Save story image</button></div>
+          <p id="sharenote" role="status" style="margin-bottom:0"></p>
+        </div>
+        <div class="box"><button type="button" class="plain" id="again">Write another message</button></div>
+      </div>
+
+      <div id="about">
+        <h2>31 December <span data-year>2027</span>, 6 pm. Your message arrives.</h2>
+        <dl class="facts">
+          <div><dt>It stays sealed</dt><dd>Once you seal it, you can't read it again until New Year's Eve. You can delete it any time from your private link.</dd></div>
+          <div><dt>Confirm your email</dt><dd>We'll send you one email today. Tap the button in it so we know the address is yours.</dd></div>
+          <div><dt>Then it's gone</dt><dd>Your message stays online for three months after it opens, then we delete it.</dd></div>
+        </dl>
+      </div>
+      <footer><a href="/privacy/">Privacy</a><a href="/support/">Support</a><a href="/game/">Looking for the Deepvein game?</a></footer>
+    </div>
+  </section>
+</main>
+<div class="falling" id="falling" aria-hidden="true" hidden><svg viewBox="0 0 190 124"><path fill="#fff" stroke="#1d1a4b" stroke-width="4" d="M2 2h186v120H2z"/><path fill="none" stroke="#1d1a4b" stroke-width="4" d="m3 3 92 66 92-66"/><circle cx="95" cy="68" r="17" fill="#f0527a"/></svg><b id="fallday"></b></div>
+<script src="/days.js"></script>
+<script src="/app.js"></script>
+</body>
 </html>
