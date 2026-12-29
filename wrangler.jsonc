@@ -9,14 +9,21 @@
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     // Private message links and old game room links are handled by the Worker.
-    "run_worker_first": ["/api/*", "/m/*", "/confirm/*", "/party/*"]
+    "run_worker_first": ["/api/*", "/m/*", "/confirm/*", "/gift/*", "/stop/*", "/party/*"]
   },
   // The database and bucket are created automatically on the first deploy.
   "d1_databases": [{ "binding": "DB", "database_name": "deepvein-messages", "migrations_dir": "migrations" }],
   "r2_buckets": [{ "binding": "AUDIO", "bucket_name": "deepvein-audio" }],
   "send_email": [{ "name": "EMAIL" }],
   "ratelimits": [{ "name": "LIMITER", "namespace_id": "2027", "simple": { "limit": 10, "period": 60 } }],
-  "vars": { "SITE_URL": "https://deepvein.app", "FROM_EMAIL": "messages@deepvein.app" },
+  "vars": {
+    "SITE_URL": "https://deepvein.app",
+    "FROM_EMAIL": "messages@deepvein.app",
+    "BILLPLZ_URL": "https://www.billplz.com/api/v3",
+    "GIFT_SEN": 500,
+    // Shown beside the price. Add "or Touch 'n Go eWallet" once Billplz has approved e-wallets.
+    "PAY_WITH": "FPX online banking"
+  },
   "triggers": { "crons": ["*/5 * * * *"] },
   "routes": [
     { "pattern": "deepvein.app", "custom_domain": true },

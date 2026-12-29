@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
+import { createHmac } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { ago, deliveryFor, validZone } from '../src/dates.ts';
+import { signedText, validSignature } from '../src/billplz.ts';
 import { deliveryEmail } from '../src/emails.ts';
 
 const at = (s: string) => Date.parse(s);
@@ -50,4 +52,18 @@ test("New Year's Eve is always allowed, and otherwise the limit is one year", ()
   assert.ok(deliveryFor(at('2026-12-29T04:00:00Z'), kl, '2027-12-31'));
   assert.ok(deliveryFor(at('2027-03-10T04:00:00Z'), kl, '2028-03-10'));
   assert.equal(deliveryFor(at('2027-03-10T04:00:00Z'), kl, '2028-03-11'), null);
+});
+test("payment signatures follow Billplz's rules", async () => {
+  const fields: [string, string][] = [['paid', 'true'], ['Amount', '500'], ['id', 'abc'], ['url', '']];
+  assert.equal(signedText(fields), 'Amount500|idabc|paidtrue|url');
+  const sig = createHmac('sha256', 'secret').update(signedText(fields)).digest('hex');
+  assert.equal(await validSignature([...fields, ['x_signature', sig]], 'secret'), true);
+  assert.equal(await validSignature([...fields, ['x_signature', sig]], 'other'), false);
+  assert.equal(await validSignature([['paid', 'true'], ['x_signature', sig]], 'secret'), false);
+  assert.equal(await validSignature(fields, 'secret'), false);
+});
+test('a gift is signed by its sender', () => {
+  const e = deliveryEmail({ url: 'u', openOn: '2027-12-31', name: 'Mum', from: 'Timothy', body: 'Hi', hasAudio: false, writtenOn: '29 December 2026', ago: 'one year ago' });
+  assert.equal(e.subject, 'A letter from Timothy, one year ago');
+  assert.ok(e.text.startsWith('Dear Mum,\n\nHi\n\nFrom,\nTimothy, one year ago'));
 });

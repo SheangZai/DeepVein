@@ -34,9 +34,37 @@
   $('when').addEventListener('change', showWhen);
   showWhen();
 
-  const sign = () => { $('signname').textContent = $('name').value.trim() || 'me'; };
-  $('name').addEventListener('input', sign);
+  /* Who it's for. Gifts appear only when the server can take payments. */
+  let config = { gifts: false };
+  const isGift = () => config.gifts && document.querySelector('[name=who]:checked').value === 'gift';
+  const sign = () => { $('signname').textContent = isGift() ? $('from').value.trim() || 'your name' : $('name').value.trim() || 'me'; };
+  function showWho() {
+    const gift = isGift();
+    for (const id of ['fromrow', 'torow', 'paynote']) show($(id), gift);
+    $('name').placeholder = gift ? 'Mum' : 'me';
+    $('name').autocomplete = gift ? 'off' : 'given-name';
+    $('namenote').textContent = gift ? 'Add the name of the person this is for.' : 'Add your first name, or leave it as "me".';
+    $('body').placeholder = gift ? "By the time you read this… I never told you… I'm so proud of you for…" : "This year I finally… Next year I hope… Please don't forget…";
+    $('whenq').textContent = gift ? 'When should they get it?' : 'When should it come back?';
+    $('emailnote').textContent = `${gift ? 'For your receipt.' : "Pick one you'll still have by then."} We only use it for this message, unless you tick the box below.`;
+    $('sealverb').textContent = gift ? `Pay ${price()} and seal` : 'Seal';
+    $('ask').textContent = gift ? 'What do you want to tell them later?' : 'What do you want to tell your future self?';
+    $('how').textContent = gift ? 'email it to them' : 'email it back to you';
+    $('arrives').textContent = gift ? 'They get your letter.' : 'Your message arrives.';
+    sign();
+  }
+  const price = () => `RM${config.giftSen % 100 ? (config.giftSen / 100).toFixed(2) : config.giftSen / 100}`;
+  $('who').addEventListener('change', showWho);
+  for (const id of ['name', 'from']) $(id).addEventListener('input', sign);
   sign();
+  fetch('/api/config').then((r) => r.json()).then((c) => {
+    if (!c.gifts) return;
+    config = c;
+    fill('price', price());
+    $('paynote').textContent = `You'll pay ${price()} once, by ${c.payWith}, on the next page.`;
+    show($('who'), true);
+    showWho();
+  }).catch(() => {});
 
   /* Recording */
   let recorder = null, clip = null, tick = 0;
@@ -103,13 +131,19 @@
     if (!body && !clip) return error('Write or record something first.', $('body'));
     const date = chosen();
     if (!date) return error('Pick a date from tomorrow up to a year away.', $('date'));
-    if (!email || !$('email').checkValidity()) return error('Enter your email so we can send this back to you.', $('email'));
+    const gift = isGift(), to = $('to').value.trim();
+    if (gift && !$('name').value.trim()) return error('Add the name of the person this is for.', $('name'));
+    if (gift && !$('from').value.trim()) return error('Add your name, so they know who wrote it.', $('from'));
+    if (gift && (!to || !$('to').checkValidity())) return error('Enter their email so we can send it to them.', $('to'));
+    if (!email || !$('email').checkValidity()) return error(gift ? 'Enter your email for the receipt.' : 'Enter your email so we can send this back to you.', $('email'));
 
     const form = new FormData();
     form.set('body', body);
     form.set('name', $('name').value.trim());
     form.set('email', email);
     form.set('date', date);
+    if ($('remind').checked) form.set('remind', '1');
+    if (gift) { form.set('gift', '1'); form.set('to_email', to); form.set('from_name', $('from').value.trim()); }
     form.set('zone', Intl.DateTimeFormat().resolvedOptions().timeZone || '');
     if (clip) form.set('audio', clip, 'recording');
     $('seal').disabled = true;
@@ -117,6 +151,7 @@
       const res = await fetch('/api/messages', { method: 'POST', body: form });
       const data = await res.json();
       if (!res.ok) return error(data.error);
+      if (data.payUrl) return location.assign(data.payUrl);
       await sealed(data, email);
     } catch {
       error("That didn't go through. Check your connection and try again. Your message is still here.");
@@ -134,7 +169,7 @@
     show($('sealed'), true); show($('about'), false);
     await fall();
     $('form').reset();
-    sign();
+    showWho();
     show($('pick'), false);
     resetVoice();
     $('sealed').focus({ preventScroll: true });

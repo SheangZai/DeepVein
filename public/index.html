@@ -24,14 +24,22 @@
 <header class="wrap"><a class="brand" href="/">Deepvein</a></header>
 <main>
   <div class="wrap">
-    <h1>What do you want to tell your future self?</h1>
-    <p class="lead">Write it or record it. We'll seal it today and email it back to you on <span data-date>31 December 2027</span>.</p>
+    <h1 id="ask">What do you want to tell your future self?</h1>
+    <p class="lead">Write it or record it. We'll seal it today and <span id="how">email it back to you</span> on <span data-date>31 December 2027</span>.</p>
 
     <form class="paper" id="form" novalidate>
+      <fieldset id="who" hidden>
+        <legend>Who is it for?</legend>
+        <div class="choices">
+          <label><input type="radio" name="who" value="me" checked><span>Me, free</span></label>
+          <label><input type="radio" name="who" value="gift"><span>Someone else, <span data-price>RM5</span></span></label>
+        </div>
+      </fieldset>
       <div class="dear"><label for="name">Dear</label><input type="text" id="name" name="name" maxlength="40" placeholder="me" autocomplete="given-name" autocapitalize="words" aria-describedby="namenote"></div>
       <p class="note" id="namenote">Add your first name, or leave it as "me".</p>
       <textarea id="body" name="body" aria-label="Your message" maxlength="5000" placeholder="This year I finally… Next year I hope… Please don't forget…"></textarea>
       <p class="signoff">From,<br><span id="signname">me</span>, <span data-ago>one year ago</span></p>
+      <div id="fromrow" hidden><label for="from">Your name</label><input type="text" id="from" class="field" maxlength="40" autocomplete="given-name" autocapitalize="words"></div>
 
       <div class="voice" id="voice">
         <button type="button" id="record"><span class="dot"></span>Record your voice</button>
@@ -43,7 +51,7 @@
       </div>
 
       <fieldset id="when">
-        <legend>When should it come back?</legend>
+        <legend id="whenq">When should it come back?</legend>
         <div class="choices">
           <label><input type="radio" name="when" value="newyear" checked><span>New Year's Eve <span data-newyear>2027</span></span></label>
           <label><input type="radio" name="when" value="6"><span>6 months</span></label>
@@ -53,12 +61,16 @@
         <div id="pick" hidden><label for="date">Date, up to a year away</label><input type="date" id="date"></div>
       </fieldset>
 
+      <div id="torow" hidden><label for="to">Their email</label><input type="email" id="to" autocomplete="off" inputmode="email" placeholder="them@example.com" aria-describedby="tonote"><p class="note" id="tonote">They won't hear from us until the day it opens.</p></div>
+
       <label for="email">Your email</label>
       <input type="email" id="email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" aria-describedby="emailnote">
-      <p class="note" id="emailnote">Pick one you'll still have by then. We only use it for this message.</p>
+      <p class="note" id="emailnote">Pick one you'll still have by then. We only use it for this message, unless you tick the box below.</p>
+      <label class="tick"><input type="checkbox" id="remind"><span>Remind me to write another one next New Year</span></label>
 
       <p class="error" id="error" role="alert" hidden></p>
-      <button class="main" id="seal"><span>Seal until <span data-date>31 December 2027</span></span></button>
+      <button class="main" id="seal"><span><span id="sealverb">Seal</span> until <span data-date>31 December 2027</span></span></button>
+      <p class="note" id="paynote" hidden></p>
     </form>
   </div>
 
@@ -84,7 +96,7 @@
       </div>
 
       <div id="about">
-        <h2><span data-date>31 December 2027</span>, 6 pm. Your message arrives.</h2>
+        <h2><span data-date>31 December 2027</span>, 6 pm. <span id="arrives">Your message arrives.</span></h2>
         <dl class="facts">
           <div><dt>It stays sealed</dt><dd>Once you seal it, you can't read it again until the day it opens. You can delete it any time from your private link.</dd></div>
           <div><dt>Confirm your email</dt><dd>We'll send you one email today. Tap the button in it so we know the address is yours.</dd></div>

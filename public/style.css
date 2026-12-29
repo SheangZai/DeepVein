@@ -27,7 +27,7 @@ textarea { margin-top: 14px; }
 .signoff { font: 20px/1.6 Literata, Georgia, serif; margin: 14px 0 10px; overflow-wrap: anywhere; }
 textarea::placeholder { color: #75729a; }
 textarea:focus { outline: 0; border-bottom-color: var(--ink); box-shadow: 0 1px 0 var(--ink); }
-input[type=email], input[type=date] { -webkit-appearance: none; appearance: none; width: 100%; font: inherit; font-size: 18px; height: 52px; padding: 0 14px; border: 2px solid var(--ink); border-radius: 0; background: #fff; color: inherit; }
+input[type=email], input[type=date], .field { -webkit-appearance: none; appearance: none; width: 100%; font: inherit; font-size: 18px; height: 52px; padding: 0 14px; border: 2px solid var(--ink); border-radius: 0; background: #fff; color: inherit; }
 .voice { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 0 24px; min-height: 86px; }
 .voice audio { flex: 1 1 220px; height: 44px; }
 fieldset { border: 0; padding: 0; margin: 0 0 24px; }
@@ -39,6 +39,10 @@ legend { font-weight: 700; padding: 0; margin-bottom: 8px; }
 .choices input:checked + span { background: var(--ink); color: #fff; }
 .choices input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 3px; }
 #pick { margin-top: 16px; }
+#fromrow, #torow { margin-bottom: 22px; }
+#fromrow { margin-top: 18px; }
+.paper .tick { display: flex; align-items: center; gap: 12px; margin: 14px 0 0; min-height: 44px; font-weight: 400; cursor: pointer; }
+.tick input { width: 24px; height: 24px; flex: none; margin: 0; accent-color: var(--ink); }
 .note { color: var(--soft); font-size: 15px; margin: 8px 0 0; }
 .count { font-variant-numeric: tabular-nums; }
 .error { color: var(--alert); font-weight: 700; margin: 16px 0 0; }
