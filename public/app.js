@@ -259,28 +259,22 @@
   });
 
   // Only the public address is ever shared, never the private link.
-  // Instagram covers roughly the top 250 and bottom 340 pixels with its own buttons, so all the words stay between.
+  // Instagram covers roughly the top 250 and bottom 340 pixels with its own buttons, so the words stay between.
   function story() {
     const c = document.createElement('canvas');
     c.width = 1080; c.height = 1920;
-    const x = c.getContext('2d'), skyTop = 600, skyEnd = 1920, h = (skyEnd - skyTop) / Days.layers;
-    const ink = '#1d1a4b', type = (size) => { x.font = `700 ${size}px Familjen, sans-serif`; };
+    const x = c.getContext('2d'), skyTop = 640, skyEnd = 1400, h = (skyEnd - skyTop) / Days.layers;
     x.fillStyle = Days.colour(0); x.fillRect(0, 0, 1080, skyTop + 1);
     for (let i = 0; i < Days.layers; i++) { x.fillStyle = Days.colour(i); x.fillRect(0, skyTop + i * h, 1080, h + 1); }
-
-    x.fillStyle = ink; type(112);
-    ['I sealed a', 'message to', 'my future self.'].forEach((l, i) => x.fillText(l, 90, 370 + i * 116));
-
-    x.fillStyle = '#fff'; x.fillRect(330, 740, 420, 274);
-    x.strokeStyle = ink; x.lineWidth = 8; x.beginPath(); x.moveTo(332, 742); x.lineTo(540, 890); x.lineTo(748, 742); x.stroke();
-    x.fillStyle = '#f0527a'; x.beginPath(); x.arc(540, 888, 38, 0, 7); x.fill();
-
-    x.textAlign = 'center';
-    x.fillStyle = '#fff'; type(56); x.fillText(`Opens ${Days.label(Days.date)}`, 540, 1130);
-    // The address is big enough to remember and type, and a link sticker fits over it.
-    x.fillStyle = '#fff'; x.fillRect(90, 1240, 900, 300);
-    x.fillStyle = ink; type(56); x.fillText('Write yours, free', 540, 1340);
-    type(124); x.fillText('deepvein.app', 540, 1470);
+    x.fillStyle = '#1d1a4b'; x.fillRect(0, skyEnd, 1080, 520);
+    x.font = '700 104px Familjen, sans-serif';
+    ['I sealed a', 'message to', 'my future self.'].forEach((l, i) => x.fillText(l, 90, 350 + i * 112));
+    x.fillStyle = '#fff'; x.fillRect(330, 870, 420, 274);
+    x.strokeStyle = '#1d1a4b'; x.lineWidth = 8; x.beginPath(); x.moveTo(332, 872); x.lineTo(540, 1020); x.lineTo(748, 872); x.stroke();
+    x.fillStyle = '#f0527a'; x.beginPath(); x.arc(540, 1018, 38, 0, 7); x.fill();
+    x.fillStyle = '#fff'; x.font = '700 58px Familjen, sans-serif';
+    x.fillText(`Opens ${Days.label(Days.date)}`, 90, 1485);
+    x.fillStyle = '#ffc93c'; x.fillText('Write yours at deepvein.app', 90, 1562);
     return new Promise((r) => c.toBlob(r, 'image/png'));
   }
   $('share').addEventListener('click', async () => {
@@ -319,7 +313,7 @@
     URL.revokeObjectURL($('storyimg').src);
     $('storyimg').src = URL.createObjectURL(file);
     show($('storyimg'), true);
-    said(`${copied} Press and hold the picture to save it, then add it to your story with a Link sticker.`.trim());
+    said(`${copied} Press and hold the picture to save it, then follow the steps below.`.trim());
   }
 
   // Websites can't post to a story themselves, so the phone's share sheet hands the picture to Instagram.
@@ -331,9 +325,7 @@
     }
     const copying = copySite();
     if (!canShareFile(file)) { await copying; return showStory(file); }
-    const steps = () => said(`${copied ? 'Link copied. ' : ''}Choose Instagram, then Story. Tap the sticker button, choose Link and ${copied ? 'paste' : 'type deepvein.app'}.`);
-    steps();
-    copying.then(steps);
+    copying.then(() => said(copied ? 'Link copied. Now follow the steps below.' : 'Follow the steps below, and type deepvein.app as the link.'));
     try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') showStory(file); }
   });
   $('saveimg').addEventListener('click', async () => {
