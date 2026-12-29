@@ -10,6 +10,7 @@ interface Env extends BillplzEnv {
   LIMITER: { limit(o: { key: string }): Promise<{ success: boolean }> };
   SITE_URL: string;
   FROM_EMAIL: string;
+  REPLY_TO: string;
   GIFT_SEN: number;
   PAY_WITH: string;
 }
@@ -268,7 +269,7 @@ async function resend(m: Message, env: Env) {
 async function sendConfirmation(m: Message, env: Env): Promise<'sent' | 'failed' | 'paused'> {
   try {
     await env.EMAIL.send({
-      from: { email: env.FROM_EMAIL, name: 'Deepvein' }, to: m.email,
+      from: { email: env.FROM_EMAIL, name: 'Deepvein' }, replyTo: env.REPLY_TO, to: m.email,
       ...(m.to_email ? giftPaidEmail : confirmEmail)({ url: `${env.SITE_URL}/confirm/${m.confirm_key}`, openOn: m.open_on, to: m.name, toEmail: m.to_email ?? '', sen: m.amount ?? 0 }),
     });
     await env.DB.prepare('UPDATE messages SET confirm_sent_at = ?, last_error = NULL WHERE id = ?').bind(Date.now(), m.id).run();
@@ -321,7 +322,7 @@ async function deliver(m: Message, env: Env) {
   const writtenOn = new Date(m.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kuala_Lumpur' });
   try {
     await env.EMAIL.send({
-      from: { email: env.FROM_EMAIL, name: 'Deepvein' }, to: m.to_email ?? m.email,
+      from: { email: env.FROM_EMAIL, name: 'Deepvein' }, replyTo: env.REPLY_TO, to: m.to_email ?? m.email,
       ...deliveryEmail({ from: m.from_name, url: `${env.SITE_URL}/m/${m.view_key}`, openOn: m.open_on, name: m.name, body: m.body, hasAudio: m.audio_type !== null, writtenOn, ago: agoFor(m) }),
     });
   } catch (e) {

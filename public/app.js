@@ -34,12 +34,46 @@
   $('when').addEventListener('change', showWhen);
   showWhen();
 
+  /* Ways to start, for anyone staring at an empty page */
+  const STARTERS = {
+    me: ["Right now I'm…", "This year I'm proud that…", "I'm scared that…", 'By the time you read this, I hope…', 'Please remember…'],
+    gift: ["Right now you're…", "I've never told you…", 'My favourite memory of us is…', 'By the time you read this, I hope…', 'Thank you for…'],
+  };
+  function drawStarters(kind) {
+    $('starters').replaceChildren(...STARTERS[kind].map((text) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = text;
+      b.addEventListener('click', () => {
+        const box = $('body'), before = box.value.trimEnd();
+        box.value = `${before}${before ? '\n\n' : ''}${text.slice(0, -1)} `;
+        box.focus();
+        box.setSelectionRange(box.value.length, box.value.length);
+        box.scrollTop = box.scrollHeight;
+        saveDraft();
+      });
+      return b;
+    }));
+  }
+
+  /* The draft survives a refresh. It stays in this tab only, and goes once the letter is sealed. */
+  const DRAFT = ['name', 'body', 'email'];
+  function saveDraft() {
+    try { sessionStorage.setItem('draft', JSON.stringify(Object.fromEntries(DRAFT.map((id) => [id, $(id).value])))); } catch { /* storage is off */ }
+  }
+  function clearDraft() { try { sessionStorage.removeItem('draft'); } catch { /* storage is off */ } }
+  try {
+    const draft = JSON.parse(sessionStorage.getItem('draft') || '{}');
+    for (const id of DRAFT) if (draft[id] && !$(id).value) $(id).value = draft[id];
+  } catch { /* storage is off */ }
+  for (const id of DRAFT) $(id).addEventListener('input', saveDraft);
+
   /* Who it's for. Gifts appear only when the server can take payments. */
   let config = { gifts: false };
   const isGift = () => config.gifts && document.querySelector('[name=who]:checked').value === 'gift';
   const sign = () => { $('signname').textContent = isGift() ? $('from').value.trim() || 'your name' : $('name').value.trim() || 'me'; };
   function showWho() {
     const gift = isGift();
+    drawStarters(gift ? 'gift' : 'me');
     for (const id of ['fromrow', 'torow', 'paynote']) show($(id), gift);
     $('name').placeholder = gift ? 'Mum' : 'me';
     $('name').autocomplete = gift ? 'off' : 'given-name';
@@ -56,6 +90,7 @@
   const price = () => `RM${config.giftSen % 100 ? (config.giftSen / 100).toFixed(2) : config.giftSen / 100}`;
   $('who').addEventListener('change', showWho);
   for (const id of ['name', 'from']) $(id).addEventListener('input', sign);
+  drawStarters('me');
   sign();
   fetch('/api/config').then((r) => r.json()).then((c) => {
     if (!c.gifts) return;
@@ -146,17 +181,20 @@
     if (gift) { form.set('gift', '1'); form.set('to_email', to); form.set('from_name', $('from').value.trim()); }
     form.set('zone', Intl.DateTimeFormat().resolvedOptions().timeZone || '');
     if (clip) form.set('audio', clip, 'recording');
-    $('seal').disabled = true;
+    const busy = (on) => { $('seal').disabled = on; show($('sealing'), on); show($('sealtext'), !on); };
+    busy(true);
     try {
       const res = await fetch('/api/messages', { method: 'POST', body: form });
       const data = await res.json();
       if (!res.ok) return error(data.error);
+      clearDraft();
       if (data.payUrl) return location.assign(data.payUrl);
+      busy(false);
       await sealed(data, email);
     } catch {
       error("That didn't go through. Check your connection and try again. Your message is still here.");
     } finally {
-      $('seal').disabled = false;
+      busy(false);
     }
   });
 

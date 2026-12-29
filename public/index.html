@@ -38,6 +38,7 @@
       <div class="dear"><label for="name">Dear</label><input type="text" id="name" name="name" maxlength="40" placeholder="me" autocomplete="given-name" autocapitalize="words" aria-describedby="namenote"></div>
       <p class="note" id="namenote">Add your first name, or leave it as "me".</p>
       <textarea id="body" name="body" aria-label="Your message" maxlength="5000" placeholder="This year I finally… Next year I hope… Please don't forget…"></textarea>
+      <div class="starters" id="starters" role="group" aria-label="Ways to start"></div>
       <p class="signoff">From,<br><span id="signname">me</span>, <span data-ago>one year ago</span></p>
       <div id="fromrow" hidden><label for="from">Your name</label><input type="text" id="from" class="field" maxlength="40" autocomplete="given-name" autocapitalize="words"></div>
 
@@ -69,7 +70,7 @@
       <label class="tick"><input type="checkbox" id="remind"><span>Remind me to write another one next New Year</span></label>
 
       <p class="error" id="error" role="alert" hidden></p>
-      <button class="main" id="seal"><span><span id="sealverb">Seal</span> until <span data-date>31 December 2027</span></span></button>
+      <button class="main" id="seal"><span id="sealing" hidden>Sealing your letter…</span><span id="sealtext"><span id="sealverb">Seal</span> until <span data-date>31 December 2027</span></span></button>
       <p class="note" id="paynote" hidden></p>
     </form>
   </div>

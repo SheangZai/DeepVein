@@ -15,10 +15,12 @@
   "d1_databases": [{ "binding": "DB", "database_name": "deepvein-messages", "migrations_dir": "migrations" }],
   "r2_buckets": [{ "binding": "AUDIO", "bucket_name": "deepvein-audio" }],
   "send_email": [{ "name": "EMAIL" }],
-  "ratelimits": [{ "name": "LIMITER", "namespace_id": "2027", "simple": { "limit": 10, "period": 60 } }],
+  // Generous, because phones on one mobile network can share an address.
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "2027", "simple": { "limit": 60, "period": 60 } }],
   "vars": {
     "SITE_URL": "https://deepvein.app",
     "FROM_EMAIL": "messages@deepvein.app",
+    "REPLY_TO": "timothy.devstudio@gmail.com",
     "BILLPLZ_URL": "https://www.billplz.com/api/v3",
     "GIFT_SEN": 500,
     // Shown beside the price. Add "or Touch 'n Go eWallet" once Billplz has approved e-wallets.
