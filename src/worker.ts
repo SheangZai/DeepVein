@@ -98,7 +98,7 @@ async function privatePage(url: URL, env: Env) {
   const res = new Response(page.body, page);
   res.headers.set('referrer-policy', 'no-referrer');
   res.headers.set('x-robots-tag', 'noindex');
-  res.headers.set('cache-control', 'no-store');
+  res.headers.set('cache-control', 'no-store, no-transform');
   return res;
 }
 

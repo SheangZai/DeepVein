@@ -6,7 +6,7 @@ The trivia game that used to be here is in the history of `main` before this cha
 
 ## How it works
 
-- `public/` is the site: plain HTML, CSS and JavaScript, no build step.
+- `public/` is the site: plain HTML, CSS and JavaScript. Deploying runs `scripts/build.mjs`, which builds the styles and scripts into each page in `dist/`.
 - `src/worker.ts` is the Cloudflare Worker: saves messages, confirms emails, and every 5 minutes sends whatever is due.
 - Messages live in D1, recordings in R2, email goes through Cloudflare Email Sending.
 - Messages open at 6 pm on the chosen date in the writer's time zone. The default is New Year's Eve; in December that means the end of next year.

@@ -17,7 +17,9 @@
   };
   async function call(url, method = 'GET') {
     let res;
-    try { res = await fetch(url, { method }); } catch { throw new Error('No connection. Check your internet and try again.'); }
+    const ask = () => fetch(url, { method });
+    // Reading twice is harmless, so a dropped connection gets one more go.
+    try { res = await (method === 'GET' ? ask().catch(ask) : ask()); } catch { throw new Error('No connection. Check your internet and try again.'); }
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
     return data;

@@ -3,9 +3,11 @@
   "name": "deepvein",
   "main": "src/worker.ts",
   "compatibility_date": "2026-10-23",
+  // Builds each page's styles and scripts into it. See scripts/build.mjs.
+  "build": { "command": "node scripts/build.mjs", "watch_dir": "public" },
   "observability": { "enabled": true },
   "assets": {
-    "directory": "public",
+    "directory": "dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     // Private message links and old game room links are handled by the Worker.

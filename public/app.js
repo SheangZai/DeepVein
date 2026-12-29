@@ -92,7 +92,8 @@
   for (const id of ['name', 'from']) $(id).addEventListener('input', sign);
   drawStarters('me');
   sign();
-  fetch('/api/config').then((r) => r.json()).then((c) => {
+  const getConfig = () => fetch('/api/config').then((r) => r.json());
+  getConfig().catch(getConfig).then((c) => {
     if (!c.gifts) return;
     config = c;
     fill('price', price());
