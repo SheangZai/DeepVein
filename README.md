@@ -52,7 +52,7 @@ To deploy by hand instead, with Node 22.19 or newer:
 ```bash
 npm install
 npx wrangler login
-npm run deploy   # replaces the live site, creates the database and bucket, sets up the table
+npm run deploy   # updates the database, then the live site (on a brand-new account, run npx wrangler deploy once first)
 ```
 
 New accounts start with a low daily email limit. Check it under Email Sending > Settings > Limits, and request an increase well before New Year's Eve. Anything over the limit waits and goes out on later runs.

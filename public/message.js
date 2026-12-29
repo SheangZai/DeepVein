@@ -18,8 +18,8 @@
   async function call(url, method = 'GET') {
     let res;
     const ask = () => fetch(url, { method });
-    // Reading twice is harmless, so a dropped connection gets one more go.
-    try { res = await (method === 'GET' ? ask().catch(ask) : ask()); } catch { throw new Error('No connection. Check your internet and try again.'); }
+    // Reading, confirming and stopping are safe to repeat, so a dropped connection gets one more go.
+    try { res = await (method === 'GET' || /\/(confirm|stop)\//.test(url) ? ask().catch(ask) : ask()); } catch { throw new Error('No connection. Check your internet and try again.'); }
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
     return data;
@@ -60,7 +60,11 @@
     $('dear').textContent = `Dear ${name},`;
     $('letter').textContent = m.body || 'I recorded something for you. Have a listen.';
     $('from').textContent = `From,\n${m.from || name}, ${m.ago}`;
-    if (m.hasAudio) { $('audio').src = `${api}/audio`; $('audio').hidden = false; }
+    if (m.hasAudio) {
+      let tries = 0;
+      $('audio').onerror = () => { if (tries++ < 3) setTimeout(() => { $('audio').src = `${api}/audio?try=${tries}`; }, 500 * tries); };
+      $('audio').src = `${api}/audio`; $('audio').hidden = false;
+    }
     $('paper').hidden = false;
     $('text').textContent = `This message stays here until ${m.deletedOn}.`;
     writeOwn();

@@ -159,6 +159,9 @@
   /* Sealing */
   const error = (t, field) => { $('error').textContent = t; show($('error'), !!t); field?.focus(); };
 
+  // One code per letter: the server saves it once, however many times it's sent.
+  const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+
   $('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     error('');
@@ -178,6 +181,7 @@
     form.set('name', $('name').value.trim());
     form.set('email', email);
     form.set('date', date);
+    form.set('once', newCode());
     if ($('remind').checked) form.set('remind', '1');
     if (gift) { form.set('gift', '1'); form.set('to_email', to); form.set('from_name', $('from').value.trim()); }
     form.set('zone', Intl.DateTimeFormat().resolvedOptions().timeZone || '');
@@ -185,7 +189,8 @@
     const busy = (on) => { $('seal').disabled = on; show($('sealing'), on); show($('sealtext'), !on); };
     busy(true);
     try {
-      const res = await fetch('/api/messages', { method: 'POST', body: form });
+      const send = () => fetch('/api/messages', { method: 'POST', body: form });
+      const res = await send().catch(async () => { await new Promise((r) => setTimeout(r, 800)); return send(); });
       const data = await res.json();
       if (!res.ok) return error(data.error);
       clearDraft();

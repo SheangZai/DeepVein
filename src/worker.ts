@@ -120,6 +120,11 @@ async function create(req: Request, env: Env) {
   const clip = file instanceof File && file.size > 0 ? file : null;
   const audioType = clip ? clip.type.split(';')[0] : null;
 
+  const once = String(form.get('once') ?? '');
+  if (once && !/^[\w-]{16,64}$/.test(once)) return fail(400, "The message didn't arrive in one piece. Try again.");
+  const saved = () => env.DB.prepare('SELECT * FROM messages WHERE once = ?').bind(once).first<Message>();
+  if (once) { const m = await saved(); if (m) return receipt(m, env); }
+
   if (!body && !clip) return fail(400, 'Write or record something first.');
   if (body.length > MAX_TEXT) return fail(400, `Keep it under ${MAX_TEXT} characters.`);
   if (gift && !canPay(env)) return fail(503, "Gifts aren't available right now. You can still write to yourself.");
@@ -141,16 +146,24 @@ async function create(req: Request, env: Env) {
   const viewKey = newKey();
   if (clip) await env.AUDIO.put(id, await clip.arrayBuffer(), { httpMetadata: { contentType: audioType! } });
   try {
-    await env.DB.prepare('INSERT INTO messages (id, view_key, confirm_key, email, name, body, audio_type, created_at, deliver_at, open_on, remind, to_email, from_name, amount) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(id, viewKey, newKey(), email, name, body, audioType, now, deliverAt, openOn, form.get('remind') === '1' ? 1 : 0, toEmail, fromName, gift ? env.GIFT_SEN : null).run();
+    await env.DB.prepare('INSERT INTO messages (id, view_key, confirm_key, email, name, body, audio_type, created_at, deliver_at, open_on, remind, to_email, from_name, amount, once) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(id, viewKey, newKey(), email, name, body, audioType, now, deliverAt, openOn, form.get('remind') === '1' ? 1 : 0, toEmail, fromName, gift ? env.GIFT_SEN : null, once || null).run();
   } catch (e) {
     if (clip) await env.AUDIO.delete(id);
+    // The first try may have been saved while this one was on its way.
+    const m = once ? await saved() : null;
+    if (m) return receipt(m, env);
     throw e;
   }
   const m = await env.DB.prepare('SELECT * FROM messages WHERE id = ?').bind(id).first<Message>();
   if (gift) return startPayment(m!, env);
   const confirmationSent = (await sendConfirmation(m!, env)) === 'sent';
-  return json({ key: viewKey, url: `${env.SITE_URL}/m/${viewKey}`, openOn, deliverAt, confirmationSent }, 201);
+  return receipt({ ...m!, confirm_sent_at: confirmationSent ? now : null }, env);
+}
+
+function receipt(m: Message, env: Env) {
+  if (m.to_email) return m.bill_url ? json({ payUrl: m.bill_url }, 201) : fail(503, 'The payment page is still opening. Try again in a moment.');
+  return json({ key: m.view_key, url: `${env.SITE_URL}/m/${m.view_key}`, openOn: m.open_on, deliverAt: m.deliver_at, confirmationSent: m.confirm_sent_at !== null }, 201);
 }
 
 async function startPayment(m: Message, env: Env) {
