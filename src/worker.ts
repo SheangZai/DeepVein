@@ -1,4 +1,4 @@
-import { deliveryFor, validZone } from './dates.ts';
+import { deletedOn, deliveryFor, KEEP_DAYS, validZone } from './dates.ts';
 import { confirmEmail, deliveryEmail } from './emails.ts';
 
 interface Env {
@@ -13,7 +13,7 @@ interface Env {
 
 interface Message {
   id: string; view_key: string; confirm_key: string; email: string; body: string; audio_type: string | null;
-  created_at: number; deliver_at: number; year: number;
+  created_at: number; deliver_at: number; open_on: string;
   confirm_sent_at: number | null; confirmed_at: number | null; delivered_at: number | null; attempts: number;
 }
 
@@ -107,29 +107,31 @@ async function create(req: Request, env: Env) {
   if (clip && clip.size > MAX_AUDIO) return fail(413, 'That recording is too large. Record a shorter one.');
 
   const now = Date.now();
+  const when = deliveryFor(now, validZone(form.get('zone')), String(form.get('date') ?? ''));
+  if (!when) return fail(400, 'Pick a date from tomorrow up to 5 years from today.');
+  const { openOn, deliverAt } = when;
   const recent = await env.DB.prepare('SELECT count(*) AS n FROM messages WHERE email = ? AND created_at > ?').bind(email, now - DAY).first<{ n: number }>();
   if ((recent?.n ?? 0) >= PER_EMAIL_PER_DAY) return fail(429, `This address has ${PER_EMAIL_PER_DAY} new messages already today. Come back tomorrow.`);
 
-  const { year, deliverAt } = deliveryFor(now, validZone(form.get('zone')));
   const id = crypto.randomUUID();
   const viewKey = newKey();
   if (clip) await env.AUDIO.put(id, await clip.arrayBuffer(), { httpMetadata: { contentType: audioType! } });
   try {
-    await env.DB.prepare('INSERT INTO messages (id, view_key, confirm_key, email, body, audio_type, created_at, deliver_at, year) VALUES (?,?,?,?,?,?,?,?,?)')
-      .bind(id, viewKey, newKey(), email, body, audioType, now, deliverAt, year).run();
+    await env.DB.prepare('INSERT INTO messages (id, view_key, confirm_key, email, body, audio_type, created_at, deliver_at, open_on) VALUES (?,?,?,?,?,?,?,?,?)')
+      .bind(id, viewKey, newKey(), email, body, audioType, now, deliverAt, openOn).run();
   } catch (e) {
     if (clip) await env.AUDIO.delete(id);
     throw e;
   }
   const m = await env.DB.prepare('SELECT * FROM messages WHERE id = ?').bind(id).first<Message>();
   const confirmationSent = (await sendConfirmation(m!, env)) === 'sent';
-  return json({ key: viewKey, url: `${env.SITE_URL}/m/${viewKey}`, year, deliverAt, confirmationSent }, 201);
+  return json({ key: viewKey, url: `${env.SITE_URL}/m/${viewKey}`, openOn, deliverAt, confirmationSent }, 201);
 }
 
 function view(m: Message) {
   const open = Date.now() >= m.deliver_at;
   return json({
-    open, year: m.year, deliverAt: m.deliver_at, createdAt: m.created_at, confirmed: m.confirmed_at !== null,
+    open, openOn: m.open_on, deletedOn: deletedOn(m.open_on), deliverAt: m.deliver_at, createdAt: m.created_at, confirmed: m.confirmed_at !== null,
     ...(open ? { body: m.body, hasAudio: m.audio_type !== null } : {}),
   });
 }
@@ -161,9 +163,9 @@ async function remove(m: Message, env: Env) {
 }
 
 async function confirm(key: string, env: Env) {
-  const m = await env.DB.prepare('UPDATE messages SET confirmed_at = coalesce(confirmed_at, ?) WHERE confirm_key = ? RETURNING year, deliver_at')
-    .bind(Date.now(), key).first<{ year: number; deliver_at: number }>();
-  return m ? json({ year: m.year, deliverAt: m.deliver_at }) : fail(404, "This confirmation link doesn't work any more. The message may have been deleted.");
+  const m = await env.DB.prepare('UPDATE messages SET confirmed_at = coalesce(confirmed_at, ?) WHERE confirm_key = ? RETURNING open_on')
+    .bind(Date.now(), key).first<{ open_on: string }>();
+  return m ? json({ openOn: m.open_on }) : fail(404, "This confirmation link doesn't work any more. The message may have been deleted.");
 }
 
 async function resend(m: Message, env: Env) {
@@ -177,7 +179,7 @@ async function sendConfirmation(m: Message, env: Env): Promise<'sent' | 'failed'
   try {
     await env.EMAIL.send({
       from: { email: env.FROM_EMAIL, name: 'Deepvein' }, to: m.email,
-      ...confirmEmail({ url: `${env.SITE_URL}/confirm/${m.confirm_key}`, year: m.year }),
+      ...confirmEmail({ url: `${env.SITE_URL}/confirm/${m.confirm_key}`, openOn: m.open_on }),
     });
     await env.DB.prepare('UPDATE messages SET confirm_sent_at = ?, attempts = 0, last_error = NULL WHERE id = ?').bind(Date.now(), m.id).run();
     return 'sent';
@@ -229,7 +231,7 @@ async function deliver(m: Message, env: Env) {
   try {
     await env.EMAIL.send({
       from: { email: env.FROM_EMAIL, name: 'Deepvein' }, to: m.email,
-      ...deliveryEmail({ url: `${env.SITE_URL}/m/${m.view_key}`, year: m.year, body: m.body, hasAudio: m.audio_type !== null, writtenOn }),
+      ...deliveryEmail({ url: `${env.SITE_URL}/m/${m.view_key}`, openOn: m.open_on, body: m.body, hasAudio: m.audio_type !== null, writtenOn }),
     });
   } catch (e) {
     return noteFailure(m, e, env);
@@ -238,9 +240,9 @@ async function deliver(m: Message, env: Env) {
   return 'sent' as const;
 }
 
-/** Opened messages stay up until 31 March, about 90 days after New Year's Eve. */
+/** Opened messages stay up for 90 days. */
 async function cleanUp(env: Env) {
-  const { results } = await env.DB.prepare('SELECT id FROM messages WHERE deliver_at < ? LIMIT 200').bind(Date.now() - 91 * DAY).all<{ id: string }>();
+  const { results } = await env.DB.prepare('SELECT id FROM messages WHERE deliver_at < ? LIMIT 200').bind(Date.now() - (KEEP_DAYS + 1) * DAY).all<{ id: string }>();
   if (!results.length) return;
   await env.AUDIO.delete(results.map((r) => r.id));
   await env.DB.batch(results.map((r) => env.DB.prepare('DELETE FROM messages WHERE id = ?').bind(r.id)));

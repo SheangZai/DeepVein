@@ -1,32 +1,56 @@
-/* Each day between today and New Year's Eve is one thin layer, from daylight down to midnight. */
+/* The wait is drawn as thin layers, from daylight at the top down to midnight on the chosen day. */
 const Days = (() => {
-  const DAY = 86400000;
+  const DAY = 86400000, MOST = 367;
   const now = new Date();
-  const year = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
   const start = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const total = Math.max(1, Math.round((Date.UTC(year, 11, 31) - start) / DAY));
   const stops = [[255, 201, 60], [255, 138, 61], [240, 82, 122], [122, 59, 158], [29, 26, 75]];
+  const iso = (t) => new Date(t).toISOString().slice(0, 10);
+  const label = (date) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-  function colour(i) {
-    const t = Math.min(1, i / total) * (stops.length - 1);
-    const n = Math.min(stops.length - 2, Math.floor(t));
-    // Shading across each seven days makes the weeks visible, like layers of rock.
-    const wobble = i < 1 || i >= total ? 0 : ((i % 7) - 3) * 3.2;
-    return `rgb(${stops[n].map((a, k) => Math.round(Math.max(0, Math.min(255, a + (stops[n + 1][k] - a) * (t - n) + wobble)))).join()})`;
+  /** The same day some months on, or the last day of a shorter month. */
+  function inMonths(n) {
+    const d = new Date(start), last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n + 1, 0)).getUTCDate();
+    return iso(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, Math.min(d.getUTCDate(), last)));
   }
-  const date = (i) => new Date(start + i * DAY);
-  const label = (i) => date(i).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-  function draw(el) {
-    let html = '';
-    for (let i = 0; i < total; i++) html += `<i style="background:${colour(i)}"></i>`;
-    for (let i = 1; i < total - 12; i++) {
-      const d = date(i);
-      if (d.getUTCDate() !== 1) continue;
-      const name = d.toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }) + (d.getUTCMonth() === 0 ? ` ${d.getUTCFullYear()}` : '');
-      html += `<span class="month" style="top:${i * 5}px;color:${i / total > .56 ? '#fff' : '#1d1a4b'}">${name}</span>`;
-    }
-    el.innerHTML = html;
-  }
-  return { year, total, colour, label, draw };
+  const self = {
+    label, inMonths,
+    tomorrow: iso(start + DAY),
+    latest: inMonths(60),
+    // In December, New Year's Eve means the end of next year.
+    newYear: `${now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear()}-12-31`,
+    date: '', total: 1, layers: 1, height: 5,
+
+    /** Up to about a year each layer is one day. Longer waits share the same number of layers. */
+    set(date) {
+      self.date = date;
+      self.total = Math.max(1, Math.round((Date.parse(date) - start) / DAY));
+      self.layers = Math.max(30, Math.min(MOST, self.total));
+      self.height = Math.max(5, Math.round(600 / self.layers));
+    },
+    colour(i) {
+      const t = Math.min(1, i / self.layers) * (stops.length - 1);
+      const n = Math.min(stops.length - 2, Math.floor(t));
+      // Shading in groups of seven makes the weeks visible, like layers of rock.
+      const shade = i < 1 || i >= self.layers ? 0 : ((i % 7) - 3) * 3.2;
+      return `rgb(${stops[n].map((a, k) => Math.round(Math.max(0, Math.min(255, a + (stops[n + 1][k] - a) * (t - n) + shade)))).join()})`;
+    },
+    /** The date at a depth between 0 (today) and 1 (the chosen day). */
+    at: (depth) => label(iso(start + Math.round(Math.max(0, Math.min(1, depth)) * self.total) * DAY)),
+
+    draw(el) {
+      const size = self.layers * self.height, long = self.total > 500;
+      let html = '';
+      for (let i = 0; i < self.layers; i++) html += `<i style="height:${self.height}px;background:${self.colour(i)}"></i>`;
+      for (let i = 1; i < self.total; i++) {
+        const d = new Date(start + i * DAY), y = i / self.total * size;
+        if (d.getUTCDate() !== 1 || (long && d.getUTCMonth()) || y > size - 50) continue;
+        const name = long ? d.getUTCFullYear() : d.toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }) + (d.getUTCMonth() ? '' : ` ${d.getUTCFullYear()}`);
+        html += `<span class="month" style="top:${Math.round(y)}px;color:${i / self.total > .56 ? '#fff' : '#1d1a4b'}">${name}</span>`;
+      }
+      el.innerHTML = html;
+    },
+  };
+  self.set(self.newYear);
+  return self;
 })();

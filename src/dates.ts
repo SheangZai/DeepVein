@@ -1,4 +1,4 @@
-/** Messages open at 6 pm on New Year's Eve, in the writer's own time zone. */
+/** Messages open at 6 pm on the chosen date, in the writer's own time zone. */
 export const OPEN_HOUR = 18;
 const FALLBACK_ZONE = 'Asia/Kuala_Lumpur';
 
@@ -21,11 +21,40 @@ export function validZone(zone: unknown): string {
   }
 }
 
-/** In December a message goes to the end of next year; otherwise to the end of this one. */
-export function deliveryFor(now: number, timeZone: string): { year: number; deliverAt: number } {
+export const MAX_YEARS = 5;
+
+/** 6 pm on a calendar date (YYYY-MM-DD) in the given zone. */
+function openingTime(date: string, timeZone: string): number {
+  const wall = Date.parse(`${date}T${String(OPEN_HOUR).padStart(2, '0')}:00:00Z`);
+  // The second pass corrects dates next to a daylight saving change.
+  let at = wall;
+  for (let i = 0; i < 2; i++) at = wall - (parts(at, timeZone).asUtc - at);
+  return at;
+}
+
+/** In December, New Year's Eve means the end of next year; otherwise the end of this one. */
+function newYearsEve(now: number, timeZone: string): string {
   const local = parts(now, timeZone);
-  const year = local.month === 12 ? local.year + 1 : local.year;
-  const wall = Date.UTC(year, 11, 31, OPEN_HOUR);
-  const offset = parts(wall, timeZone).asUtc - wall;
-  return { year, deliverAt: wall - offset };
+  return `${local.month === 12 ? local.year + 1 : local.year}-12-31`;
+}
+
+/** Null when the date isn't real, isn't after today, or is more than five years away. */
+export function deliveryFor(now: number, timeZone: string, wanted?: string): { openOn: string; deliverAt: number } | null {
+  const openOn = wanted || newYearsEve(now, timeZone);
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(openOn) ? new Date(`${openOn}T00:00:00Z`) : null;
+  if (!parsed || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== openOn) return null;
+  const today = new Date(parts(now, timeZone).asUtc);
+  const first = today.toISOString().slice(0, 10);
+  today.setUTCFullYear(today.getUTCFullYear() + MAX_YEARS);
+  if (openOn <= first || openOn > today.toISOString().slice(0, 10)) return null;
+  return { openOn, deliverAt: openingTime(openOn, timeZone) };
+}
+
+export const longDate = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** Opened messages are deleted this many days after their date. */
+export const KEEP_DAYS = 90;
+export function deletedOn(openOn: string): string {
+  return longDate(new Date(Date.parse(openOn) + KEEP_DAYS * 86_400_000).toISOString().slice(0, 10));
 }

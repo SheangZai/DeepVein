@@ -8,9 +8,30 @@
   // Friend invites from the Deepvein game used to open here.
   if (new URLSearchParams(location.search).has('friend')) location.replace('/game/');
 
-  const setYear = (y) => document.querySelectorAll('[data-year]').forEach((e) => { e.textContent = y; });
-  setYear(Days.year);
-  Days.draw($('days'));
+  /* When it comes back */
+  const fill = (name, text) => document.querySelectorAll(`[data-${name}]`).forEach((e) => { e.textContent = text; });
+  fill('newyear', Days.newYear.slice(0, 4));
+  $('date').min = Days.tomorrow;
+  $('date').max = Days.latest;
+
+  /** The chosen date, or an empty string while a picked date is missing or out of range. */
+  function chosen() {
+    const v = document.querySelector('[name=when]:checked').value;
+    if (v === 'newyear') return Days.newYear;
+    if (v !== 'pick') return Days.inMonths(Number(v));
+    const d = $('date').value;
+    return d >= Days.tomorrow && d <= Days.latest ? d : '';
+  }
+  function showWhen() {
+    show($('pick'), document.querySelector('[name=when]:checked').value === 'pick');
+    const date = chosen();
+    if (!date) return;
+    Days.set(date);
+    Days.draw($('days'));
+    fill('date', Days.label(date));
+  }
+  $('when').addEventListener('change', showWhen);
+  showWhen();
 
   /* Recording */
   let recorder = null, clip = null, tick = 0;
@@ -75,11 +96,14 @@
     const body = $('body').value.trim(), email = $('email').value.trim();
     if (recorder) return error('Stop the recording first.', $('stop'));
     if (!body && !clip) return error('Write or record something first.', $('body'));
+    const date = chosen();
+    if (!date) return error('Pick a date from tomorrow up to 5 years from today.', $('date'));
     if (!email || !$('email').checkValidity()) return error('Enter your email so we can send this back to you.', $('email'));
 
     const form = new FormData();
     form.set('body', body);
     form.set('email', email);
+    form.set('date', date);
     form.set('zone', Intl.DateTimeFormat().resolvedOptions().timeZone || '');
     if (clip) form.set('audio', clip, 'recording');
     $('seal').disabled = true;
@@ -96,7 +120,7 @@
   });
 
   async function sealed(data, email) {
-    setYear(data.year);
+    fill('date', Days.label(data.openOn));
     $('mylink').textContent = data.url;
     $('confirmnote').textContent = data.confirmationSent
       ? `One last step: open the email we just sent to ${email} and tap Confirm. Without it, we can't email your message back.`
@@ -104,6 +128,7 @@
     show($('sealed'), true); show($('about'), false);
     await fall();
     $('form').reset();
+    show($('pick'), false);
     resetVoice();
     $('sealed').focus({ preventScroll: true });
   }
@@ -119,8 +144,7 @@
         const p = Math.min(1, Math.max(0, (t - began) / length));
         const ease = p < .5 ? 2 * p * p : 1 - ((-2 * p + 2) ** 2) / 2;
         scrollTo(0, from + (end - from) * ease);
-        const day = Math.max(0, Math.min(Days.total, Math.round((scrollY + innerHeight * .45 - top()) / 5)));
-        $('fallday').textContent = Days.label(day);
+        $('fallday').textContent = Days.at((scrollY + innerHeight * .45 - top()) / (Days.layers * Days.height));
         if (p < 1) return requestAnimationFrame(frame);
         show($('falling'), false);
         done();
@@ -131,6 +155,7 @@
 
   $('again').addEventListener('click', () => {
     show($('sealed'), false); show($('about'), true);
+    showWhen();
     scrollTo(0, 0);
     $('body').focus();
   });
@@ -149,9 +174,9 @@
   function story() {
     const c = document.createElement('canvas');
     c.width = 1080; c.height = 1920;
-    const x = c.getContext('2d'), skyTop = 640, skyEnd = 1560, h = (skyEnd - skyTop) / Days.total;
+    const x = c.getContext('2d'), skyTop = 640, skyEnd = 1560, h = (skyEnd - skyTop) / Days.layers;
     x.fillStyle = Days.colour(0); x.fillRect(0, 0, 1080, skyTop + 1);
-    for (let i = 0; i < Days.total; i++) { x.fillStyle = Days.colour(i); x.fillRect(0, skyTop + i * h, 1080, h + 1); }
+    for (let i = 0; i < Days.layers; i++) { x.fillStyle = Days.colour(i); x.fillRect(0, skyTop + i * h, 1080, h + 1); }
     x.fillStyle = '#1d1a4b'; x.fillRect(0, skyEnd, 1080, 360);
     x.font = '700 104px Familjen, sans-serif';
     ['I sealed a', 'message to', 'my future self.'].forEach((l, i) => x.fillText(l, 90, 300 + i * 112));
@@ -159,12 +184,12 @@
     x.strokeStyle = '#1d1a4b'; x.lineWidth = 8; x.beginPath(); x.moveTo(332, 992); x.lineTo(540, 1140); x.lineTo(748, 992); x.stroke();
     x.fillStyle = '#f0527a'; x.beginPath(); x.arc(540, 1138, 38, 0, 7); x.fill();
     x.fillStyle = '#fff'; x.font = '700 58px Familjen, sans-serif';
-    x.fillText(`Opens 31 December ${Days.year}`, 90, 1650);
+    x.fillText(`Opens ${Days.label(Days.date)}`, 90, 1650);
     x.fillStyle = '#ffc93c'; x.fillText('Write yours at deepvein.app', 90, 1730);
     return new Promise((r) => c.toBlob(r, 'image/png'));
   }
   $('share').addEventListener('click', async () => {
-    const text = `I sealed a message to my future self. It opens on New Year's Eve ${Days.year}. Write yours:`;
+    const text = `I sealed a message to my future self. It opens on ${Days.label(Days.date)}. Write yours:`;
     try {
       if (navigator.share) return await navigator.share({ text, url: SITE });
       await navigator.clipboard.writeText(`${text} ${SITE}`);

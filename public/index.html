@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Deepvein: a message to yourself, one year from now</title>
+<title>Deepvein: a message to your future self</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Write or record a message to yourself today. Deepvein emails it back to you on New Year's Eve next year.">
+<meta name="description" content="Write or record a message to yourself today. Deepvein emails it back to you on New Year's Eve, or any date up to 5 years away.">
 <meta name="theme-color" content="#ffc93c">
 <link rel="canonical" href="https://deepvein.app/">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -12,8 +12,8 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Deepvein">
 <meta property="og:url" content="https://deepvein.app/">
-<meta property="og:title" content="Send a message to yourself, one year from now">
-<meta property="og:description" content="Write it or record it today. It comes back to you on New Year's Eve.">
+<meta property="og:title" content="Send a message to your future self">
+<meta property="og:description" content="Write it or record it today. It comes back to you on New Year's Eve, or whenever you choose.">
 <meta property="og:image" content="https://deepvein.app/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -24,8 +24,8 @@
 <header class="wrap"><a class="brand" href="/">Deepvein</a></header>
 <main>
   <div class="wrap">
-    <h1>What do you want to tell yourself a year from now?</h1>
-    <p class="lead">Write it or record it. We'll seal it today and email it back to you on 31 December <span data-year>2027</span>.</p>
+    <h1>What do you want to tell your future self?</h1>
+    <p class="lead">Write it or record it. We'll seal it today and email it back to you on <span data-date>31 December 2027</span>.</p>
 
     <form class="paper" id="form" novalidate>
       <label for="body">Dear me,</label>
@@ -40,12 +40,25 @@
         <span class="note" id="voicenote" style="margin:0">Up to 2 minutes</span>
       </div>
 
+      <fieldset id="when">
+        <legend>When should it come back?</legend>
+        <div class="choices">
+          <label><input type="radio" name="when" value="newyear" checked><span>New Year's Eve <span data-newyear>2027</span></span></label>
+          <label><input type="radio" name="when" value="6"><span>6 months</span></label>
+          <label><input type="radio" name="when" value="12"><span>1 year</span></label>
+          <label><input type="radio" name="when" value="36"><span>3 years</span></label>
+          <label><input type="radio" name="when" value="60"><span>5 years</span></label>
+          <label><input type="radio" name="when" value="pick"><span>Pick a date</span></label>
+        </div>
+        <div id="pick" hidden><label for="date">Date, up to 5 years away</label><input type="date" id="date"></div>
+      </fieldset>
+
       <label for="email">Your email</label>
       <input type="email" id="email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" aria-describedby="emailnote">
-      <p class="note" id="emailnote">Pick one you'll still have next year. We only use it for this message.</p>
+      <p class="note" id="emailnote">Pick one you'll still have by then. We only use it for this message.</p>
 
       <p class="error" id="error" role="alert" hidden></p>
-      <button class="main" id="seal"><span>Seal until <span data-year>2027</span></span></button>
+      <button class="main" id="seal"><span>Seal until <span data-date>31 December 2027</span></span></button>
     </form>
   </div>
 
@@ -55,7 +68,7 @@
     <div class="wrap">
       <div id="sealed" tabindex="-1" hidden>
         <svg class="envelope" viewBox="0 0 190 124" aria-hidden="true"><path fill="#fff" d="M0 0h190v124H0z"/><path fill="none" stroke="#1d1a4b" stroke-width="4" d="m3 3 92 66 92-66"/><circle cx="95" cy="68" r="17" fill="#f0527a"/></svg>
-        <h2>Sealed until 31 December <span data-year>2027</span></h2>
+        <h2>Sealed until <span data-date>31 December 2027</span></h2>
         <p id="confirmnote"></p>
         <div class="box">
           <p style="margin:0 0 6px">Keep this private link too. It opens your message on the day, even if you lose the email.</p>
@@ -63,7 +76,7 @@
           <div class="row"><button type="button" id="copy">Copy private link</button></div>
         </div>
         <div class="box">
-          <p style="margin:0">Know someone who should write one tonight?</p>
+          <p style="margin:0">Know someone who should write one too?</p>
           <div class="row"><button type="button" class="main" id="share" style="width:auto;margin:0">Share Deepvein</button><button type="button" id="saveimg">Save story image</button></div>
           <p id="sharenote" role="status" style="margin-bottom:0"></p>
         </div>
@@ -71,9 +84,9 @@
       </div>
 
       <div id="about">
-        <h2>31 December <span data-year>2027</span>, 6 pm. Your message arrives.</h2>
+        <h2><span data-date>31 December 2027</span>, 6 pm. Your message arrives.</h2>
         <dl class="facts">
-          <div><dt>It stays sealed</dt><dd>Once you seal it, you can't read it again until New Year's Eve. You can delete it any time from your private link.</dd></div>
+          <div><dt>It stays sealed</dt><dd>Once you seal it, you can't read it again until the day it opens. You can delete it any time from your private link.</dd></div>
           <div><dt>Confirm your email</dt><dd>We'll send you one email today. Tap the button in it so we know the address is yours.</dd></div>
           <div><dt>Then it's gone</dt><dd>Your message stays online for three months after it opens, then we delete it.</dd></div>
         </dl>

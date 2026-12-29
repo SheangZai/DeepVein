@@ -4,6 +4,7 @@
   const api = `/api/messages/${encodeURIComponent(key)}`;
   const say = (title, text = '') => { $('title').textContent = title; $('text').textContent = text; $('actions').replaceChildren(); $('status').textContent = ''; };
   const day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const dateOf = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const button = (label, fn, cls = '') => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = cls; b.textContent = label;
@@ -46,7 +47,7 @@
     if (!m.open) {
       const days = Math.ceil((m.deliverAt - Date.now()) / 86400000);
       say(`Sealed for ${days} more ${days === 1 ? 'day' : 'days'}`,
-        `You sealed this on ${day(m.createdAt)}. It opens on 31 December ${m.year} at 6 pm.` +
+        `You sealed this on ${day(m.createdAt)}. It opens on ${dateOf(m.openOn)} at 6 pm.` +
         (m.confirmed ? " We'll email it to you then." : " Your email isn't confirmed yet, so for now it will only open here."));
       if (!m.confirmed) button('Send the confirmation email again', async () => { await call(`${api}/resend`, 'POST'); $('status').textContent = 'Sent. Check your inbox.'; }, 'main');
       askDelete();
@@ -56,7 +57,7 @@
     $('letter').textContent = m.body; $('letter').hidden = !m.body;
     if (m.hasAudio) { $('audio').src = `${api}/audio`; $('audio').hidden = false; }
     $('paper').hidden = false;
-    $('text').textContent = `This message stays here until 31 March ${m.year + 1}.`;
+    $('text').textContent = `This message stays here until ${m.deletedOn}.`;
     writeOwn();
     askDelete();
   }
@@ -66,7 +67,7 @@
     say('Is this your email?', 'Confirm it and your message will come back to you at this address.');
     button('Confirm my message', async () => {
       const m = await call(`/api/confirm/${encodeURIComponent(key)}`, 'POST');
-      say("You're all set", `Your message will arrive on 31 December ${m.year} at 6 pm. See you then.`);
+      say("You're all set", `Your message will arrive on ${dateOf(m.openOn)} at 6 pm. See you then.`);
       writeOwn();
     }, 'main');
   } else {

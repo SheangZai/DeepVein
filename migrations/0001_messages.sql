@@ -7,7 +7,7 @@ CREATE TABLE messages (
   audio_type TEXT,                    -- recording lives in R2 under the id
   created_at INTEGER NOT NULL,
   deliver_at INTEGER NOT NULL,
-  year INTEGER NOT NULL,
+  open_on TEXT NOT NULL,              -- the chosen date, YYYY-MM-DD
   confirm_sent_at INTEGER,
   confirmed_at INTEGER,
   claimed_at INTEGER,
