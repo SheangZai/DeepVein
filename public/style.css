@@ -69,6 +69,10 @@ button:disabled { opacity: .6; cursor: progress; }
 .floor .main, .night .main { background: var(--day); border-color: var(--day); color: var(--ink); }
 .floor .main:hover, .night .main:hover { background: #ffd970; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+.floor .story { width: 100%; min-height: 60px; margin-top: 14px; font-size: 19px; background: #8a3ffc; border-color: #8a3ffc; color: #fff; }
+.floor .story:hover { background: #7a2df0; border-color: #7a2df0; }
+.story svg { width: 28px; height: 28px; flex: none; }
+#storyimg { display: block; width: min(100%, 260px); height: auto; margin-top: 14px; }
 .box { border-top: 1px solid #56529a; padding-top: 22px; margin-top: 26px; }
 .link { overflow-wrap: anywhere; font-weight: 700; margin: 0; user-select: all; }
 .facts { display: grid; gap: 22px; margin: 28px 0 0; }

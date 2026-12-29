@@ -211,6 +211,8 @@
       ? `One last step: open the email we just sent to ${email} and tap Confirm. Without it, we can't email your message back.`
       : `One last step: we'll email ${email} a confirmation soon. Tap Confirm in it, or we can't email your message back.`;
     show($('sealed'), true); show($('about'), false);
+    storyFile = null; said(''); show($('storyimg'), false);
+    makeStory().catch(() => {});
     await fall();
     $('form').reset();
     showWho();
@@ -284,16 +286,44 @@
       if (e.name !== 'AbortError') said(`Share this address: ${SITE}`);
     }
   });
-  $('saveimg').addEventListener('click', async () => {
-    await document.fonts.ready;
-    const blob = await story();
-    const file = new File([blob], 'deepvein.png', { type: 'image/png' });
-    try {
-      // On phones the share sheet is how an image gets to Photos or Instagram.
-      if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file] });
-    } catch (e) { if (e.name === 'AbortError') return; }
+  /* The image is drawn as soon as a letter is sealed: phones only open the share sheet straight after a tap. */
+  let storyFile = null;
+  async function makeStory() {
+    try { await document.fonts.load('700 58px Familjen'); } catch { /* the fallback font will do */ }
+    storyFile = new File([await story()], 'deepvein.png', { type: 'image/png' });
+    return storyFile;
+  }
+  const phone = matchMedia('(pointer: coarse)').matches;
+  const canShareFile = (file) => { try { return !!navigator.canShare?.({ files: [file] }); } catch { return false; } };
+
+  function download(file) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'deepvein.png'; a.click();
+    a.href = URL.createObjectURL(file); a.download = 'deepvein.png'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  /** For apps whose built-in browser has no share sheet, such as Instagram's own. */
+  function showStory(file) {
+    URL.revokeObjectURL($('storyimg').src);
+    $('storyimg').src = URL.createObjectURL(file);
+    show($('storyimg'), true);
+    said('Press and hold the picture to save it, then add it to your Instagram story.');
+  }
+
+  // Websites can't post to a story themselves, so the phone's share sheet hands the picture to Instagram.
+  $('story').addEventListener('click', async () => {
+    const file = storyFile || await makeStory();
+    if (!phone) {
+      download(file);
+      return said('Picture saved. Send it to your phone and add it to your Instagram story.');
+    }
+    if (!canShareFile(file)) return showStory(file);
+    said('Choose Instagram, then Story. Add a link sticker with deepvein.app so friends can tap it.');
+    try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') showStory(file); }
+  });
+  $('saveimg').addEventListener('click', async () => {
+    const file = storyFile || await makeStory();
+    if (!phone) return download(file);
+    if (!canShareFile(file)) return showStory(file);
+    try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') showStory(file); }
   });
 }
